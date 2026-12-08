@@ -1,6 +1,7 @@
 """The release import's frontmatter edit: the marketplace's fields in metadata."""
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -40,6 +41,16 @@ class WithMetadata(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "already sets version"):
             marked("---\nname: demo\nmetadata:\n  version: 9.9.9\n---\n")
 
+    def test_takes_a_header_comment_for_a_block(self):
+        out = marked("---\nname: demo\nmetadata:  # client keys\n  license: MIT\n---\n")
+        _, metadata, _ = validate.parse_frontmatter(out)
+        self.assertEqual(metadata, {**FIELDS, "license": "MIT"})
+
+    def test_reads_crlf_and_a_byte_order_mark(self):
+        out = marked("\ufeff---\r\nname: demo\r\n---\r\n")
+        _, metadata, _ = validate.parse_frontmatter(out)
+        self.assertEqual(metadata, FIELDS)
+
     def test_refuses_metadata_that_is_not_a_block(self):
         with self.assertRaisesRegex(SystemExit, "not a block"):
             marked("---\nname: demo\nmetadata: {}\n---\n")
@@ -47,6 +58,32 @@ class WithMetadata(unittest.TestCase):
     def test_refuses_a_file_with_no_frontmatter(self):
         with self.assertRaisesRegex(SystemExit, "no frontmatter"):
             marked("# Demo\n")
+
+
+class Stage(unittest.TestCase):
+    def test_copies_the_skill_and_adds_a_readme(self):
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as out:
+            skill = Path(src) / "demo"
+            (skill / "ui").mkdir(parents=True)
+            (skill / "SKILL.md").write_text(
+                "---\nname: demo\ndescription: Does it.\n---\n"
+            )
+            (skill / "ui" / "card.xml").write_text("<card/>")
+
+            import_release.ReleasedSkill(skill).stage(
+                Path(out), import_release.Release("v1.0.2")
+            )
+
+            staged = Path(out) / "demo"
+            self.assertEqual((staged / "ui" / "card.xml").read_text(), "<card/>")
+            _, metadata, _ = validate.parse_frontmatter(
+                (staged / "SKILL.md").read_text()
+            )
+            self.assertEqual(metadata, FIELDS)
+            self.assertEqual(
+                (staged / "README.md").read_text(),
+                "# demo\n\nDoes it.\n\nImported from the skills release v1.0.2.\n",
+            )
 
 
 if __name__ == "__main__":

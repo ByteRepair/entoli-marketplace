@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""Import the latest skills release of ByteRepair/skills into _release/.
+"""Import a skills release of ByteRepair/skills into _release/.
 
 The app's presets stopped bundling the fork's skills; the marketplace
 serves them instead, generated at build time: build_site.py runs this as
 its first step. A release tag is the pruned and reworded tree, so the
 import copies each skill directory verbatim and adds only what a local
 entry needs here: the marketplace's fields in `metadata:` (author `Entoli`,
-the tag's version, tags `internal`) and a README.md. skill-creator is
-skipped: entoli's presets bundle their own copy, and a marketplace entry
-for what the app already ships is a shadow, not a source.
+the tag's version, tags `internal`), beside whatever metadata the release
+carries, and a README.md. skill-creator is skipped: entoli's presets bundle
+their own copy, and a marketplace entry for what the app already ships is a
+shadow, not a source.
 
 The stage is wiped and refetched every build and never committed; the
 build validates it with everything else.
 """
 
+import argparse
 import re
 import shutil
 import sys
@@ -21,9 +23,8 @@ import tarfile
 import tempfile
 import textwrap
 import urllib.request
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
+from typing import NoReturn
 
 import validate
 
@@ -36,15 +37,13 @@ AUTHOR = "Entoli"
 SKIP = {"skill-creator"}
 
 
-class ReleaseRejected(SystemExit):
-    """A release this import cannot stage; the build serves nothing."""
-
-    def __init__(self, problem: str):
-        super().__init__(f"import_release: {problem}")
+def fail(problem: str) -> NoReturn:
+    """Stop the build: a release this import cannot stage serves nothing."""
+    raise SystemExit(f"import_release: {problem}")
 
 
 class Release:
-    """One release tag of the skills fork, and the skill directories it ships."""
+    """One release tag of the skills fork."""
 
     def __init__(self, tag: str):
         self.tag = tag
@@ -59,91 +58,90 @@ class Release:
             landed = response.geturl()
         match = re.search(r"/releases/tag/(v[\d.]+)$", landed)
         if not match:
-            raise ReleaseRejected(f"{landed} does not name a release tag")
+            fail(f"{landed} does not name a release tag")
         return cls(match.group(1))
 
     @property
-    def version(self) -> str:
-        return self.tag.removeprefix("v")
+    def fields(self) -> dict[str, str]:
+        """What the marketplace adds to every skill's `metadata:`."""
+        return {
+            "author": AUTHOR,
+            "version": self.tag.removeprefix("v"),
+            "tags": "internal",
+        }
 
-    @contextmanager
-    def skills(self) -> Iterator[list["ReleasedSkill"]]:
-        """The release's skills, unpacked for as long as the block runs."""
+    def stage(self, root: Path) -> int:
+        """Replace [root] with this release's skills; how many were staged."""
         url = f"https://github.com/{SOURCE_REPO}/archive/refs/tags/{self.tag}.tar.gz"
+        if root.exists():
+            shutil.rmtree(root)
         with tempfile.TemporaryDirectory() as work:
-            archive, _ = urllib.request.urlretrieve(url)
-            with tarfile.open(archive, "r:gz") as unpacked:
-                unpacked.extractall(work, filter="data")
-            # The archive root is <repo>-<tag>; looking for skills/ under it
-            # keeps the import free of the tarball's naming.
-            root = next(
-                top / "skills"
-                for top in Path(work).iterdir()
-                if (top / "skills").is_dir()
-            )
-            yield [
+            with (
+                urllib.request.urlopen(url) as response,
+                tarfile.open(fileobj=response, mode="r|gz") as archive,
+            ):
+                archive.extractall(work, filter="data")
+            # The archive's one top directory is <repo>-<tag>.
+            skills_root = next(Path(work).glob("*/skills"), None)
+            if skills_root is None or not skills_root.is_dir():
+                fail(f"{self.tag} has no skills/ directory")
+            skills = [
                 ReleasedSkill(directory)
-                for directory in sorted(root.iterdir())
+                for directory in sorted(skills_root.iterdir())
                 if directory.is_dir() and directory.name not in SKIP
             ]
+            for skill in skills:
+                skill.stage(root / "skills", self)
+        return len(skills)
 
 
 class SkillMd:
-    """A SKILL.md, edited only in its frontmatter's `metadata:` block."""
+    """A SKILL.md, edited only in its frontmatter's `metadata:` block.
+
+    The edit inserts lines rather than re-emitting parsed YAML, so the rest
+    of the file (quoting, folded descriptions, a card's preview JSON) stays
+    exactly as the release wrote it.
+    """
 
     def __init__(self, text: str, slug: str):
         self.slug = slug
+        text = text.removeprefix("﻿").replace("\r\n", "\n")
+        _, self.metadata, has_block = validate.parse_frontmatter(text)
+        if not has_block:
+            fail(f"{slug}'s SKILL.md has no frontmatter")
         self.lines = text.split("\n")
+        # The same close validate.parse_frontmatter found: the next --- line.
         self.close = next(
-            (i for i, line in enumerate(self.lines[1:], 1) if line == "---"), None
+            i for i, line in enumerate(self.lines[1:], 1) if line.startswith("---")
         )
-        if self.lines[0] != "---" or self.close is None:
-            raise ReleaseRejected(f"{slug}'s SKILL.md has no frontmatter")
 
     def with_metadata(self, fields: dict[str, str]) -> str:
-        """The file with [fields] in its `metadata:`, kept beside whatever
-        the release already put there (a card's preview data, say)."""
+        """The file with [fields] added to its `metadata:`."""
+        if taken := sorted(self.metadata.keys() & fields.keys()):
+            fail(f"{self.slug}'s metadata already sets {', '.join(taken)}")
         start = self._metadata_line()
         if start is None:
-            added = ["metadata:", *(f"  {k}: {v}" for k, v in fields.items())]
-            return self._insert(self.close, added)
-        if self.lines[start].removeprefix("metadata:").strip():
-            raise ReleaseRejected(f"{self.slug}'s metadata: is not a block")
-        indent, present = self._children(start)
-        if taken := sorted(present & fields.keys()):
-            raise ReleaseRejected(
-                f"{self.slug}'s metadata already sets {', '.join(taken)}, "
-                "which this import writes"
-            )
-        added = [f"{' ' * indent}{k}: {v}" for k, v in fields.items()]
-        return self._insert(start + 1, added)
+            at, indent, added = self.close, 2, ["metadata:"]
+        else:
+            at, indent, added = start + 1, self._child_indent(start), []
+        added += [f"{' ' * indent}{key}: {value}" for key, value in fields.items()]
+        return "\n".join(self.lines[:at] + added + self.lines[at:])
 
     def _metadata_line(self) -> int | None:
-        return next(
-            (
-                i
-                for i in range(1, self.close)
-                if re.match(r"metadata:(\s|$)", self.lines[i])
-            ),
-            None,
-        )
+        for i in range(1, self.close):
+            if match := re.match(r"metadata:(.*)$", self.lines[i]):
+                # Anything after the colon but a comment is an inline map.
+                if match.group(1).split("#", 1)[0].strip():
+                    fail(f"{self.slug}'s metadata: is not a block")
+                return i
+        return None
 
-    def _children(self, start: int) -> tuple[int, set[str]]:
-        """The indent of the keys directly under `metadata:`, and those keys."""
-        indent, keys = None, set()
+    def _child_indent(self, start: int) -> int:
+        """How far the first key under `metadata:` is indented, else two."""
         for line in self.lines[start + 1 : self.close]:
-            if not line.strip():
-                continue
-            depth = len(line) - len(line.lstrip(" "))
-            if depth == 0:
-                break
-            indent = indent or depth
-            if depth == indent and (key := re.match(r"([\w-]+):", line.lstrip())):
-                keys.add(key.group(1))
-        return indent or 2, keys
-
-    def _insert(self, at: int, added: list[str]) -> str:
-        return "\n".join(self.lines[:at] + added + self.lines[at:])
+            if line.strip():
+                return len(line) - len(line.lstrip(" ")) or 2
+        return 2
 
 
 class ReleasedSkill:
@@ -151,22 +149,21 @@ class ReleasedSkill:
 
     def __init__(self, directory: Path):
         self.directory = directory
-        self.slug = directory.name
-        self.skill_md = (directory / "SKILL.md").read_text("utf-8")
+        self.text = (directory / "SKILL.md").read_text("utf-8")
+
+    @property
+    def slug(self) -> str:
+        return self.directory.name
 
     def stage(self, root: Path, release: Release) -> None:
-        out = root / "skills" / self.slug
-        shutil.copytree(self.directory, out)
-        (out / "SKILL.md").write_text(self._marked(release), "utf-8")
+        out = root / self.slug
+        shutil.copytree(self.directory, out, ignore=shutil.ignore_patterns("SKILL.md"))
+        skill_md = SkillMd(self.text, self.slug)
+        (out / "SKILL.md").write_text(skill_md.with_metadata(release.fields), "utf-8")
         (out / "README.md").write_text(self._readme(release), "utf-8")
 
-    def _marked(self, release: Release) -> str:
-        return SkillMd(self.skill_md, self.slug).with_metadata(
-            {"author": AUTHOR, "version": release.version, "tags": "internal"}
-        )
-
     def _readme(self, release: Release) -> str:
-        scalars, _, _ = validate.parse_frontmatter(self.skill_md)
+        scalars, _, _ = validate.parse_frontmatter(self.text)
         # Wrapped to the prose norm; folding a released description to one
         # paragraph also flattens its trailing blank lines.
         description = " ".join(scalars.get("description", "").split())
@@ -177,20 +174,18 @@ class ReleasedSkill:
         )
 
 
-def stage_release() -> int:
+def stage_release(tag: str | None = None) -> int:
     """Fetch, stage, count; raises so a failed fetch serves nothing."""
-    release = Release.latest()
-    with release.skills() as skills:
-        if STAGED_ROOT.exists():
-            shutil.rmtree(STAGED_ROOT)
-        for skill in skills:
-            skill.stage(STAGED_ROOT, release)
-    print(f"import_release: staged {len(skills)} skills from {release.tag}")
-    return len(skills)
+    release = Release(tag) if tag else Release.latest()
+    staged = release.stage(STAGED_ROOT)
+    print(f"import_release: staged {staged} skills from {release.tag}")
+    return staged
 
 
 def main() -> int:
-    stage_release()
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--tag", help="a release tag (vX.Y.Z); default: latest")
+    stage_release(parser.parse_args().tag)
     return 0
 
 
