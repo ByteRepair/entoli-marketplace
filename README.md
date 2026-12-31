@@ -10,9 +10,11 @@ level limited to the spec's key set). Agents are an entoli content type
 modeled on the same convention.
 
 Everything under `data/` is published to GitHub Pages (see
-[Publishing](#publishing)). All content is licensed AGPLv3 (see
-[LICENSE](LICENSE)); the AGPLv3 grant covers every entry, so entries carry no
-license field of their own.
+[Publishing](#publishing)). Content written for this repository is licensed
+AGPLv3 (see [LICENSE](LICENSE)). Entries ported from other projects keep their
+own licence: the `license:` field names it and the licence file travels in the
+entry's directory (`LICENSE.txt`), with the source repository and commit noted
+in its `README.md`.
 
 ## Layout
 
@@ -122,8 +124,8 @@ needs rather than pointing back at `SKILL.md`, because the sub-agent
 sees nothing else. Use `explore` for parts that only read and report,
 `general` only for parts that must write files or run commands.
 
-Imported skills (`_release/`, `ext/`) and design skills such as
-`bot-avatar-creator` keep their own structure.
+Ported skills (such as the upstream skills in `data/skills/`) and design
+skills such as `bot-avatar-creator` keep their own structure.
 
 ### Records
 
@@ -186,7 +188,9 @@ Skills spec's examples are written):
 
 - The file must start with `---\n`; the closing `---` must sit on its own line.
 - `metadata:` entries are `key: value` lines indented under it at one uniform
-  indent; its values are strings.
+  indent; its values are strings. `metadata.cards:` is Entoli's map of card
+  name to the JSON a skill's `ui/<name>.xml` card previews with; the
+  marketplace keeps it and reads no marketplace field from it.
 - `tags` is a comma-separated plain string, not a YAML list.
 - Folded (`>-`) and literal (`|`) block scalars, quoting, and comments are
   accepted, so long descriptions may span lines.
@@ -268,26 +272,11 @@ summary = "Art, themes and looks." # optional, 1-160 chars
 members = ["canvas-design"]       # required: the section's index keys
 ```
 
-A member is any entry of the section (local, staged from a release, or a
-single-entry ext manifest) by its index key. An entry sits in one collection
-at most, a manifest's own entries are its collection's alone, and a declared
-slug may not be an ext manifest's. `scripts/collection_files.py` checks the
-files against the slugs it can see offline; the build checks every member
-against the finished index.
-
-## Skills releases
-
-`_release/skills/` is generated at build time: `build_site.py` runs
-`scripts/import_release.py`, which imports the latest release tag of
-`ByteRepair/skills` (or the one `--tag vX.Y.Z` names) — each skill
-directory copied verbatim, with the `metadata:` block added (author
-`Entoli`, the tag's version, tags `internal`) and a README.md, and
-`skill-creator` skipped, entoli's presets bundling their own copy. The
-stage is wiped and re-fetched every build and never committed.
-
-```sh
-python3 scripts/import_release.py
-```
+A member is any entry of the section (local or a single-entry ext manifest)
+by its index key. An entry sits in one collection at most, a manifest's own
+entries are its collection's alone, and a declared slug may not be an ext
+manifest's. `scripts/collection_files.py` checks the files against the slugs
+it can see offline; the build checks every member against the finished index.
 
 ## Publishing
 

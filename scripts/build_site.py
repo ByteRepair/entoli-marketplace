@@ -34,7 +34,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import collection_files
 import fetch_remote
-import import_release
 import validate
 
 SITE = ROOT / "_site"
@@ -140,26 +139,19 @@ def build() -> int:
     locations: dict[str, dict[str, dict]] = {}
     collections: dict[str, dict[str, dict]] = {}
 
-    # The preprocessing step: the skills the entoli presets stopped bundling
-    # are fetched and staged by every build; a fetch failure serves nothing.
-    import_release.stage_release()
-
     for section in validate.ENTRY_KINDS:
         meta_all[section] = {}
         local_slugs[section] = []
-        # Local entries: the authored data root, and for skills the release
-        # stage beside it — staged entries are validated, indexed, served
-        # and packaged exactly like the authored ones.
-        for root in [validate.DATA_ROOT] + (
-            [import_release.STAGED_ROOT] if section == "skills" else []
-        ):
-            for slug in validate.discover_slugs(section, root):
-                entry_errors = validate.validate_entry(section, slug, root)
-                if entry_errors:
-                    errors.extend(entry_errors)
-                    continue
-                meta_all[section][slug] = entry_meta(section, slug, root)
-                local_slugs[section].append((root, slug))
+        # Local entries: the authored data root, validated, indexed, served
+        # and packaged.
+        root = validate.DATA_ROOT
+        for slug in validate.discover_slugs(section, root):
+            entry_errors = validate.validate_entry(section, slug, root)
+            if entry_errors:
+                errors.extend(entry_errors)
+                continue
+            meta_all[section][slug] = entry_meta(section, slug, root)
+            local_slugs[section].append((root, slug))
 
         locations[section] = {}
         collections[section] = {}

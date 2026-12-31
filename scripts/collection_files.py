@@ -16,7 +16,7 @@ its collection's alone. The build writes the merged records to
 _site/<section>/collections.json as {slug: {name, summary, members}}.
 
 Run on its own it checks the files against what it can see offline: the
-data/ and _release/ slugs and the ext manifests' own slugs.
+data/ slugs and the ext manifests' own slugs.
 """
 
 import sys
@@ -117,7 +117,7 @@ def main() -> int:
         errors.extend(problems)
         keys = {
             slug
-            for root in (validate.DATA_ROOT, ROOT / "_release", validate.EXT_ROOT)
+            for root in (validate.DATA_ROOT, validate.EXT_ROOT)
             for slug in validate.discover_slugs(section, root)
         }
         # A manifest's sub-entries are unknown offline; the build checks
