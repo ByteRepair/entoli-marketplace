@@ -1,6 +1,17 @@
 #!/bin/bash
 set -e
 
+if ! command -v node &> /dev/null || ! command -v npm &> /dev/null; then
+  echo "❌ Error: Node.js 18+ (with npm/npx) is required."
+  exit 1
+fi
+
+# Use pnpm from PATH; if it is missing run it through npx, so nothing is
+# installed globally on the user's machine.
+if ! command -v pnpm &> /dev/null; then
+  pnpm() { npx --yes pnpm "$@"; }
+fi
+
 echo "📦 Bundling React app to single HTML artifact..."
 
 # Check if we're in a project directory

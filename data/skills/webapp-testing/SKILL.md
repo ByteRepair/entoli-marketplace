@@ -14,6 +14,11 @@ metadata:
 
 To test local web applications, write native Python Playwright scripts.
 
+## Requirements
+
+- Python 3 with Playwright (`pip install playwright` and `playwright install chromium`) to run the scripts. Install them in a virtual environment or the project's environment, not globally.
+- Without Python Playwright, use Entoli's `browser` skill tools instead: `browser_goto_url`, `browser_click`, `browser_type`, `browser_evaluate`, `browser_screenshot` and `browser_page_text` drive a real browser on the user's machine. Say you are using them in place of the scripts.
+
 **Helper Scripts Available**:
 - `scripts/with_server.py` - Manages server lifecycle (supports multiple servers)
 

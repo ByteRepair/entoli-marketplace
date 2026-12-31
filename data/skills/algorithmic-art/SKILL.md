@@ -218,7 +218,7 @@ Output:
 1. **Algorithmic Philosophy** - As markdown or text explaining the generative aesthetic
 2. **Single HTML Artifact** - Self-contained interactive generative art built from `templates/viewer.html` (see STEP 0 and next section)
 
-The HTML artifact contains everything: p5.js (from CDN), the algorithm, parameter controls, and UI - all in one file that works immediately as an Entoli artifact or in any browser. Start from the template file, not from scratch.
+The HTML artifact contains everything: the algorithm, parameter controls, and UI, in one file with `p5.min.js` beside it. Copy `templates/p5.min.js` into the same directory as the HTML; the artifact viewer has no network, so it loads `p5.min.js` from beside the page rather than from a CDN. Start from the template file, not from scratch.
 
 ---
 
@@ -226,7 +226,9 @@ The HTML artifact contains everything: p5.js (from CDN), the algorithm, paramete
 
 **REMINDER: `templates/viewer.html` should have already been read (see STEP 0). Use that file as the starting point.**
 
-To allow exploration of the generative art, create a single, self-contained HTML artifact. Ensure this artifact works immediately as an Entoli artifact or in any browser - no setup required. Embed everything inline.
+To allow exploration of the generative art, create a single, self-contained HTML artifact. Ensure this artifact works immediately as an Entoli artifact or in any browser - no setup required. Embed everything inline, except `p5.min.js` which sits beside the HTML.
+
+In Entoli, write the HTML into the workspace, copy `templates/p5.min.js` from this skill's directory beside it, and publish the HTML with the `artifact` tool. The viewer has no network, so the page must load `p5.min.js` from beside it and not from a CDN.
 
 ### CRITICAL: WHAT'S FIXED VS VARIABLE
 
@@ -280,8 +282,8 @@ The `templates/viewer.html` file is the foundation. It contains the exact struct
 <!DOCTYPE html>
 <html>
 <head>
-  <!-- p5.js from CDN - always available -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+  <!-- p5.min.js sits beside this HTML file; the artifact viewer has no network -->
+  <script src="p5.min.js"></script>
   <style>
     /* All styling inline - clean, minimal */
     /* Canvas on top, controls below */
@@ -303,7 +305,7 @@ The `templates/viewer.html` file is the foundation. It contains the exact struct
 </html>
 ```
 
-**CRITICAL**: This is a single artifact. No external files, no imports (except p5.js CDN). Everything inline.
+**CRITICAL**: This is a single artifact. Everything is inline except `p5.min.js`, which sits beside the HTML file.
 
 **4. Implementation Details - BUILD THE SIDEBAR**
 
@@ -342,9 +344,9 @@ Add as many control-group divs as there are parameters.
 ### USING THE ARTIFACT
 
 The HTML artifact works immediately:
-1. **In Entoli**: Published as an interactive artifact - runs instantly
-2. **As a file**: Save and open in any browser - no server needed
-3. **Sharing**: Send the HTML file - it's completely self-contained
+1. **In Entoli**: Write the HTML and a copy of `templates/p5.min.js` into the same directory, then publish the HTML with the `artifact` tool - the viewer has no network, so the sibling script is what makes it run
+2. **As a file**: Keep `p5.min.js` beside the HTML and open it in any browser - no server needed
+3. **Sharing**: Send the HTML and `p5.min.js` together - the page is otherwise self-contained
 
 ---
 

@@ -5,9 +5,11 @@ enable LLMs to interact with external services through well-designed tools.
 Use when building MCP servers to integrate external APIs or services, whether
 in Python (FastMCP) or Node/TypeScript (MCP SDK).
 
-Includes an Entoli card (`ui/evaluation.xml`) that shows an evaluation run's
-score and misses; see `cards.md`. The evaluation script calls the Anthropic
-API (`ANTHROPIC_API_KEY`).
+Includes an Entoli card, skill `mcp-builder` card `evaluation`
+(`ui/evaluation.xml`, previewed by `metadata.cards.evaluation`), that shows an
+evaluation run's score and misses when the model calls `show_card`; see
+`cards.md`. The evaluation script needs the `mcp` package and an
+OpenAI-compatible endpoint (`EVAL_API_BASE`, `EVAL_API_KEY`, `EVAL_MODEL`).
 
 Ported from `anthropics/skills` (`skills/mcp-builder`, commit `719bc4d`) and
 modified for Entoli. The upstream licence travels with it in `LICENSE.txt`

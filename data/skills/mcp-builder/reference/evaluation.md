@@ -389,13 +389,15 @@ After creating your evaluation file, you can use the provided evaluation harness
 
    Or install manually:
    ```bash
-   pip install anthropic mcp
+   pip install mcp
    ```
 
-2. **Set API Key**
+2. **Point at an OpenAI-compatible endpoint**
 
    ```bash
-   export ANTHROPIC_API_KEY=your_api_key_here
+   export EVAL_API_BASE=https://api.openai.com/v1
+   export EVAL_API_KEY=your_api_key_here
+   export EVAL_MODEL=gpt-4o   # or your provider's model id
    ```
 
 ## Evaluation File Format
@@ -474,9 +476,10 @@ python scripts/evaluation.py \
 ## Command-Line Options
 
 ```
-usage: evaluation.py [-h] [-t {stdio,sse,http}] [-m MODEL] [-c COMMAND]
+usage: evaluation.py [-h] [-t {stdio,sse,http}] [--base-url BASE_URL]
+                     [--api-key-env API_KEY_ENV] [-m MODEL] [-c COMMAND]
                      [-a ARGS [ARGS ...]] [-e ENV [ENV ...]] [-u URL]
-                     [-H HEADERS [HEADERS ...]] [-o OUTPUT]
+                     [-H HEADERS [HEADERS ...]] [-o OUTPUT] [--card CARD]
                      eval_file
 
 positional arguments:
@@ -485,8 +488,11 @@ positional arguments:
 optional arguments:
   -h, --help            Show help message
   -t, --transport       Transport type: stdio, sse, or http (default: stdio)
-  -m, --model           Anthropic API model to use (default: claude-3-7-sonnet-20250219)
+  --base-url            OpenAI-compatible API base URL (default: $EVAL_API_BASE or $OPENAI_BASE_URL)
+  --api-key-env         Environment variable holding the API key (default: EVAL_API_KEY; fallback: $OPENAI_API_KEY)
+  -m, --model           Model id (default: $EVAL_MODEL)
   -o, --output          Output file for report (default: print to stdout)
+  --card                Also write the result as JSON for the skill's evaluation card
 
 stdio options:
   -c, --command         Command to run MCP server (e.g., python, node)
@@ -554,7 +560,9 @@ Here's a complete example of creating and running an evaluation:
 
 ```bash
 pip install -r scripts/requirements.txt
-export ANTHROPIC_API_KEY=your_api_key
+export EVAL_API_BASE=https://api.openai.com/v1
+export EVAL_API_KEY=your_api_key
+export EVAL_MODEL=gpt-4o
 ```
 
 3. **Run evaluation**:
@@ -596,7 +604,7 @@ If many evaluations fail:
 ### Timeout Issues
 
 If tasks are timing out:
-- Use a more capable model (e.g., `claude-3-7-sonnet-20250219`)
+- Use a more capable model (set `EVAL_MODEL` to a stronger model id)
 - Check if tools are returning too much data
 - Verify pagination is working correctly
 - Consider simplifying complex questions

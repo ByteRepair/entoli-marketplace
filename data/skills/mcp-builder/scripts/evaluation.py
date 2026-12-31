@@ -1,7 +1,7 @@
 """MCP Server Evaluation Harness
 
-This script evaluates MCP servers by running test questions against them using the
-Anthropic API.
+This script evaluates MCP servers by running test questions against them
+through any OpenAI-compatible chat completions endpoint.
 """
 
 from __future__ import annotations
@@ -9,15 +9,16 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import re
 import sys
 import time
 import traceback
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
-
-from anthropic import Anthropic
 
 from connections import create_connection
 from evaluation_card import write_evaluation_card
@@ -87,76 +88,115 @@ def extract_xml_content(text: str, tag: str) -> str | None:
     return matches[-1].strip() if matches else None
 
 
+def openai_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The MCP server's tools as OpenAI-compatible function tools."""
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": tool["name"],
+                "description": tool.get("description") or "",
+                "parameters": tool.get("input_schema")
+                or {"type": "object", "properties": {}},
+            },
+        }
+        for tool in tools
+    ]
+
+
+def chat_completion(
+    base_url: str,
+    api_key: str,
+    model: str,
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """One chat completion from an OpenAI-compatible endpoint."""
+    request = urllib.request.Request(
+        base_url.rstrip("/") + "/chat/completions",
+        data=json.dumps(
+            {
+                "model": model,
+                "messages": messages,
+                "tools": tools,
+                "max_tokens": 4096,
+            }
+        ).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"{base_url} answered {e.code}: {detail}") from e
+
+
 async def agent_loop(
-    client: Anthropic,
+    base_url: str,
+    api_key: str,
     model: str,
     question: str,
     tools: list[dict[str, Any]],
     connection: Any,
-) -> tuple[str, dict[str, Any]]:
+) -> tuple[str | None, dict[str, Any]]:
     """Run the agent loop with MCP tools."""
-    messages = [{"role": "user", "content": question}]
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": EVALUATION_PROMPT},
+        {"role": "user", "content": question},
+    ]
+    tool_metrics: dict[str, Any] = {}
 
-    response = await asyncio.to_thread(
-        client.messages.create,
-        model=model,
-        max_tokens=4096,
-        system=EVALUATION_PROMPT,
-        messages=messages,
-        tools=tools,
-    )
-
-    messages.append({"role": "assistant", "content": response.content})
-
-    tool_metrics = {}
-
-    while response.stop_reason == "tool_use":
-        tool_use = next(block for block in response.content if block.type == "tool_use")
-        tool_name = tool_use.name
-        tool_input = tool_use.input
-
-        tool_start_ts = time.time()
-        try:
-            tool_result = await connection.call_tool(tool_name, tool_input)
-            tool_response = json.dumps(tool_result) if isinstance(tool_result, (dict, list)) else str(tool_result)
-        except Exception as e:
-            tool_response = f"Error executing tool {tool_name}: {str(e)}\n"
-            tool_response += traceback.format_exc()
-        tool_duration = time.time() - tool_start_ts
-
-        if tool_name not in tool_metrics:
-            tool_metrics[tool_name] = {"count": 0, "durations": []}
-        tool_metrics[tool_name]["count"] += 1
-        tool_metrics[tool_name]["durations"].append(tool_duration)
-
-        messages.append({
-            "role": "user",
-            "content": [{
-                "type": "tool_result",
-                "tool_use_id": tool_use.id,
-                "content": tool_response,
-            }]
-        })
-
+    while True:
         response = await asyncio.to_thread(
-            client.messages.create,
-            model=model,
-            max_tokens=4096,
-            system=EVALUATION_PROMPT,
-            messages=messages,
-            tools=tools,
+            chat_completion, base_url, api_key, model, messages, tools
         )
-        messages.append({"role": "assistant", "content": response.content})
+        message = response["choices"][0]["message"]
+        tool_calls = message.get("tool_calls") or []
+        messages.append(message)
+        if not tool_calls:
+            return message.get("content"), tool_metrics
 
-    response_text = next(
-        (block.text for block in response.content if hasattr(block, "text")),
-        None,
-    )
-    return response_text, tool_metrics
+        for call in tool_calls:
+            function = call["function"]
+            tool_name = function["name"]
+            try:
+                tool_input = json.loads(function.get("arguments") or "{}")
+            except json.JSONDecodeError:
+                tool_input = {}
+
+            tool_start_ts = time.time()
+            try:
+                tool_result = await connection.call_tool(tool_name, tool_input)
+                tool_response = (
+                    json.dumps(tool_result, default=str)
+                    if isinstance(tool_result, (dict, list))
+                    else str(tool_result)
+                )
+            except Exception as e:
+                tool_response = f"Error executing tool {tool_name}: {str(e)}\n"
+                tool_response += traceback.format_exc()
+            tool_duration = time.time() - tool_start_ts
+
+            if tool_name not in tool_metrics:
+                tool_metrics[tool_name] = {"count": 0, "durations": []}
+            tool_metrics[tool_name]["count"] += 1
+            tool_metrics[tool_name]["durations"].append(tool_duration)
+
+            messages.append({
+                "role": "tool",
+                "tool_call_id": call.get("id", ""),
+                "content": tool_response,
+            })
 
 
 async def evaluate_single_task(
-    client: Anthropic,
+    base_url: str,
+    api_key: str,
     model: str,
     qa_pair: dict[str, Any],
     tools: list[dict[str, Any]],
@@ -167,11 +207,13 @@ async def evaluate_single_task(
     start_time = time.time()
 
     print(f"Task {task_index + 1}: Running task with question: {qa_pair['question']}")
-    response, tool_metrics = await agent_loop(client, model, qa_pair["question"], tools, connection)
+    response, tool_metrics = await agent_loop(
+        base_url, api_key, model, qa_pair["question"], tools, connection
+    )
 
-    response_value = extract_xml_content(response, "response")
-    summary = extract_xml_content(response, "summary")
-    feedback = extract_xml_content(response, "feedback")
+    response_value = extract_xml_content(response or "", "response")
+    summary = extract_xml_content(response or "", "summary")
+    feedback = extract_xml_content(response or "", "feedback")
 
     duration_seconds = time.time() - start_time
 
@@ -224,15 +266,16 @@ TASK_TEMPLATE = """
 async def run_evaluation(
     eval_path: Path,
     connection: Any,
-    model: str = "claude-3-7-sonnet-20250219",
+    base_url: str,
+    api_key: str,
+    model: str,
     card: Path | None = None,
 ) -> str:
     """Run evaluation with MCP server tools."""
     print("🚀 Starting Evaluation")
 
-    client = Anthropic()
-
     tools = await connection.list_tools()
+    chat_tools = openai_tools(tools)
     print(f"📋 Loaded {len(tools)} tools from MCP server")
 
     qa_pairs = parse_evaluation_file(eval_path)
@@ -241,7 +284,9 @@ async def run_evaluation(
     results = []
     for i, qa_pair in enumerate(qa_pairs):
         print(f"Processing task {i + 1}/{len(qa_pairs)}")
-        result = await evaluate_single_task(client, model, qa_pair, tools, connection, i)
+        result = await evaluate_single_task(
+            base_url, api_key, model, qa_pair, chat_tools, connection, i
+        )
         results.append(result)
 
     if card:
@@ -310,6 +355,34 @@ def parse_env_vars(env_list: list[str]) -> dict[str, str]:
     return env
 
 
+def api_config(args: argparse.Namespace) -> tuple[str, str, str]:
+    """The endpoint, key and model from the flags or the environment."""
+    base_url = (
+        args.base_url
+        or os.environ.get("EVAL_API_BASE")
+        or os.environ.get("OPENAI_BASE_URL")
+    )
+    model = args.model or os.environ.get("EVAL_MODEL")
+    api_key = os.environ.get(args.api_key_env) or os.environ.get("OPENAI_API_KEY")
+    missing = [
+        name
+        for name, value in (
+            ("--base-url, EVAL_API_BASE or OPENAI_BASE_URL", base_url),
+            ("--model or EVAL_MODEL", model),
+            (f"{args.api_key_env} or OPENAI_API_KEY", api_key),
+        )
+        if not value
+    ]
+    if missing:
+        print(
+            "Error: an OpenAI-compatible endpoint is required; set "
+            + ", ".join(missing),
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    return base_url, api_key, model
+
+
 async def main():
     parser = argparse.ArgumentParser(
         description="Evaluate MCP servers using test questions",
@@ -322,14 +395,17 @@ Examples:
   # Evaluate an SSE MCP server
   python evaluation.py -t sse -u https://example.com/mcp -H "Authorization: Bearer token" eval.xml
 
-  # Evaluate an HTTP MCP server with custom model
-  python evaluation.py -t http -u https://example.com/mcp -m claude-3-5-sonnet-20241022 eval.xml
+  # Evaluate an HTTP MCP server through an OpenAI-compatible endpoint
+  EVAL_API_BASE=https://api.openai.com/v1 EVAL_API_KEY=... EVAL_MODEL=gpt-4o \\
+    python evaluation.py -t http -u https://example.com/mcp eval.xml
         """,
     )
 
     parser.add_argument("eval_file", type=Path, help="Path to evaluation XML file")
     parser.add_argument("-t", "--transport", choices=["stdio", "sse", "http"], default="stdio", help="Transport type (default: stdio)")
-    parser.add_argument("-m", "--model", default="claude-3-7-sonnet-20250219", help="Anthropic API model to use (default: claude-3-7-sonnet-20250219)")
+    parser.add_argument("--base-url", help="OpenAI-compatible API base URL (default: $EVAL_API_BASE or $OPENAI_BASE_URL)")
+    parser.add_argument("--api-key-env", default="EVAL_API_KEY", help="Environment variable holding the API key (fallback: $OPENAI_API_KEY)")
+    parser.add_argument("-m", "--model", default=None, help="Model id (default: $EVAL_MODEL)")
 
     stdio_group = parser.add_argument_group("stdio options")
     stdio_group.add_argument("-c", "--command", help="Command to run MCP server (stdio only)")
@@ -349,6 +425,7 @@ Examples:
         print(f"Error: Evaluation file not found: {args.eval_file}")
         sys.exit(1)
 
+    base_url, api_key, model = api_config(args)
     headers = parse_headers(args.headers) if args.headers else None
     env_vars = parse_env_vars(args.env) if args.env else None
 
@@ -369,7 +446,9 @@ Examples:
 
     async with connection:
         print("✅ Connected successfully")
-        report = await run_evaluation(args.eval_file, connection, args.model, args.card)
+        report = await run_evaluation(
+            args.eval_file, connection, base_url, api_key, model, args.card
+        )
 
         if args.output:
             args.output.write_text(report)

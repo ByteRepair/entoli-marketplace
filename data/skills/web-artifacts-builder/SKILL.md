@@ -19,6 +19,12 @@ To build powerful frontend Entoli artifacts, follow these steps:
 
 **Stack**: React 18 + TypeScript + Vite + Parcel (bundling) + Tailwind CSS + shadcn/ui
 
+## Requirements
+
+- Node.js 18+ with npm/npx, and network access to install packages. The scripts use `pnpm` when it is installed and fall back to `npx pnpm`; nothing is installed globally.
+- The final HTML must be self-contained: Entoli's artifact viewer has no network, so no CDN scripts or styles in the bundle. `bundle-artifact.sh` inlines everything.
+- Where Node or npm is not available (for example on a phone), skip the scripts: write one self-contained HTML file directly with inline CSS and JavaScript, and publish it with the `artifact` tool.
+
 ## Design & Style Guidelines
 
 VERY IMPORTANT: To avoid what is often referred to as "AI slop", avoid using excessive centered layouts, purple gradients, uniform rounded corners, and Inter font.
@@ -71,7 +77,7 @@ Finally, publish the bundled HTML file with the `artifact` tool so the user can 
 
 Note: This is a completely optional step. Only perform if necessary or requested.
 
-To test/visualize the artifact, use available tools (including other Skills or built-in tools like Playwright or Puppeteer). In general, avoid testing the artifact upfront as it adds latency between the request and when the finished artifact can be seen. Test later, after presenting the artifact, if requested or if issues arise.
+To test/visualize the artifact, use Entoli's `browser` skill tools (`browser_goto_url`, `browser_evaluate`, `browser_screenshot`) when available, or Playwright/Puppeteer if installed. In general, avoid testing the artifact upfront as it adds latency between the request and when the finished artifact can be seen. Test later, after publishing it, if requested or if issues arise.
 
 ## Reference
 

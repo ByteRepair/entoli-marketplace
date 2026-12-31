@@ -3,6 +3,13 @@
 # Exit on error
 set -e
 
+# Check for Node and npm before anything else
+if ! command -v node &> /dev/null || ! command -v npm &> /dev/null; then
+  echo "❌ Error: Node.js 18+ (with npm/npx) is required."
+  echo "   Build a single-file HTML artifact directly, or ask the user to install Node.js."
+  exit 1
+fi
+
 # Detect Node version
 NODE_VERSION=$(node -v | cut -d'v' -f2 | cut -d'.' -f1)
 
@@ -30,15 +37,20 @@ else
   SED_INPLACE="sed -i"
 fi
 
-# Check if pnpm is installed
+# Use pnpm from PATH; if it is missing run it through npx, so nothing is
+# installed globally on the user's machine.
 if ! command -v pnpm &> /dev/null; then
-  echo "📦 pnpm not found. Installing pnpm..."
-  npm install -g pnpm
+  if ! command -v npx &> /dev/null; then
+    echo "❌ Error: pnpm is not installed and npx is not available."
+    exit 1
+  fi
+  echo "📦 pnpm not found; running it through npx."
+  pnpm() { npx --yes pnpm "$@"; }
 fi
 
 # Check if project name is provided
 if [ -z "$1" ]; then
-  echo "❌ Usage: ./create-react-shadcn-complete.sh <project-name>"
+  echo "❌ Usage: scripts/init-artifact.sh <project-name>"
   exit 1
 fi
 
