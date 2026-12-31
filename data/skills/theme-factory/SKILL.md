@@ -26,7 +26,7 @@ To apply consistent, professional styling to presentation slide decks, use this 
 
 To apply styling to a slide deck or other artifact:
 
-1. **Show the theme showcase**: Render the skill's `theme-showcase.pdf` with the `pdf` tool (`action: render`) so the user can see every theme. Do not modify the file.
+1. **Show the theme showcase**: Render the skill's 10-page `theme-showcase.pdf` with the `pdf` tool — `action: render`, `path` the file, `out_dir` in the workspace, `pages: "1-10"`. The tool attaches the first four page images and writes the rest to `out_dir`; point the user at those files. Do not modify the PDF.
 2. **Ask for their choice**: Ask which theme to apply to the deck
 3. **Wait for selection**: Get explicit confirmation about the chosen theme
 4. **Apply the theme**: Once a theme has been chosen, apply the selected theme's colors and fonts to the deck/artifact

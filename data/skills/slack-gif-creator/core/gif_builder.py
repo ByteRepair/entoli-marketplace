@@ -217,10 +217,13 @@ class GIFBuilder:
 
             # More aggressive FPS reduction for emoji
             if len(frames) > 12:
-                print(f"  Reducing frames from {len(frames)} to ~12 for emoji size")
-                # Keep every nth frame to get close to 12 frames
-                keep_every = max(1, len(frames) // 12)
-                frames = [frames[i] for i in range(0, len(frames), keep_every)]
+                # Ceiling division: floor left 13-23 frames unchanged.
+                keep_every = max(1, -(-len(frames) // 12))
+                print(
+                    f"  Reducing frames from {len(frames)} to "
+                    f"{len(frames[::keep_every])} for emoji size"
+                )
+                frames = frames[::keep_every]
 
         # Optimize colors with global palette
         optimized_frames = self.optimize_colors(

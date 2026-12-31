@@ -504,7 +504,8 @@ sse/http options:
 ```
 
 `-a`, `-e` and `-H` each take one value and can be repeated, so the trailing
-`eval_file` is never swallowed by a flag. A complete runnable example lives in
+`eval_file` is never swallowed by a flag. Write `-a=-y` for a server argument
+that itself starts with `-`. A complete runnable example lives in
 `scripts/example_evaluation.xml`.
 
 ## Output

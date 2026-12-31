@@ -28,7 +28,7 @@ def write_slack_card(
     Returns:
         True if every check passes
     """
-    dim_pass, info = validate_gif(gif_path, is_emoji, verbose=False)
+    _, info = validate_gif(gif_path, is_emoji, verbose=False)
     if "error" in info:
         raise ValueError(info["error"])
 
@@ -38,7 +38,7 @@ def write_slack_card(
         _check(
             "Dimensions",
             f"{info['width']}x{info['height']}",
-            dim_pass,
+            info["dimensions_pass"],
             "Emoji should be square, 64 to 128 px"
             if is_emoji
             else "Keep the short side 320 to 640 px, at most 2:1",

@@ -448,7 +448,7 @@ Examples:
     stdio_group = parser.add_argument_group("stdio options")
     stdio_group.add_argument("-c", "--command", help="Command to run MCP server (stdio only)")
     # append, not nargs="+": a greedy flag swallows the positional eval_file.
-    stdio_group.add_argument("-a", "--args", action="append", metavar="ARG", help="Argument for the command; repeat for more (stdio only)")
+    stdio_group.add_argument("-a", "--args", action="append", metavar="ARG", help="Argument for the command; repeat for more (stdio only). Write -a=-y for an argument that starts with '-'")
     stdio_group.add_argument("-e", "--env", action="append", metavar="KEY=VALUE", help="Environment variable; repeat for more (stdio only)")
 
     remote_group = parser.add_argument_group("sse/http options")

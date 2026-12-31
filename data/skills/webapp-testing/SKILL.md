@@ -80,7 +80,7 @@ To show the result as a card, see [cards.md](cards.md).
 
 1. **Inspect rendered DOM**:
    ```python
-   page.screenshot(path='/tmp/inspect.png', full_page=True)
+   page.screenshot(path='inspect.png', full_page=True)
    content = page.content()
    page.locator('button').all()
    ```

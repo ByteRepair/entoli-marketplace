@@ -22,8 +22,8 @@ if [ "$NODE_VERSION" -lt 18 ]; then
   exit 1
 fi
 
-# create-vite 7+ needs Node >= 20.19 or 22.12; pin 6.5.0 (Node 18+) below that.
-if [ "$NODE_VERSION" -ge 22 ] || { [ "$NODE_VERSION" -eq 20 ] && [ "$NODE_MINOR" -ge 19 ]; }; then
+# create-vite 7+ needs Node >= 20.19 or >= 22.12; pin 6.5.0 (Node 18+) below that.
+if [ "$NODE_VERSION" -ge 23 ] || { [ "$NODE_VERSION" -eq 22 ] && [ "$NODE_MINOR" -ge 12 ]; } || { [ "$NODE_VERSION" -eq 20 ] && [ "$NODE_MINOR" -ge 19 ]; }; then
   CREATE_VITE_VERSION="latest"
   VITE_VERSION="latest"
   echo "✅ Using create-vite and Vite latest"
@@ -82,7 +82,9 @@ pnpm create "vite@$CREATE_VITE_VERSION" "$PROJECT_NAME" --template react-ts
 cd "$PROJECT_NAME"
 
 echo "🧹 Cleaning up Vite template..."
-sed_inplace '/<link rel="icon".*vite\.svg/d' index.html
+# The template's icon link points at /favicon.svg (newer) or vite.svg (older);
+# drop either so Parcel does not try to resolve it from the project root.
+sed_inplace '/<link rel="icon".*svg/d' index.html
 sed_inplace 's/<title>.*<\/title>/<title>'"$PROJECT_NAME"'<\/title>/' index.html
 
 echo "📦 Installing base dependencies..."
