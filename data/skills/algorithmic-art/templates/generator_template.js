@@ -31,7 +31,9 @@ let params = {
     // - Colors: palette arrays
 
     seed: 12345,
-    // define colorPalette as an array -- choose whatever colors you'd like ['#d97757', '#6a9bcc', '#788c5d', '#b0aea5']
+    // define colorPalette as an array -- choose whatever colors you'd like
+    // Entoli's palette to start from: accent red, ink, warm stone
+    // ['#8b1a1a', '#1a1a1a', '#c9c2b3'] on the cream surface #f5f1e8
     // Add YOUR parameters here based on your algorithm
 };
 
@@ -181,7 +183,7 @@ function regenerate() {
 
 // Drawing with transparency for trails/fading
 function fadeBackground(opacity) {
-    fill(250, 249, 245, opacity); // template light with alpha
+    fill(245, 241, 232, opacity); // Entoli cream surface (--bg #f5f1e8) with alpha
     noStroke();
     rect(0, 0, width, height);
 }
