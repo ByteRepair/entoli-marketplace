@@ -5,13 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .validators import (
-    FPS_RANGE,
-    MAX_COLORS,
-    MAX_SIZE_MB,
-    fps_in_range,
-    validate_gif,
-)
+from .validators import FPS_RANGE, MAX_COLORS, MAX_SIZE_MB, validate_gif
 
 
 def write_slack_card(
@@ -46,19 +40,19 @@ def write_slack_card(
         _check(
             "Size",
             f"{info['size_kb']:.1f} KB",
-            info["size_mb"] <= MAX_SIZE_MB,
+            info["size_pass"],
             f"Over {MAX_SIZE_MB:g} MB: use fewer frames or colors",
         ),
         _check(
             "Frame rate",
             f"{fps} fps",
-            fps_in_range(info["frame_count"], info["duration_ms"]),
+            info["fps_pass"],
             f"Use {low} to {high} fps",
         ),
         _check(
             "Colors",
             "256+" if info["colors"] > 256 else str(info["colors"]),
-            info["colors"] <= MAX_COLORS,
+            info["colors_pass"],
             f"Over {MAX_COLORS}: fewer colors make a smaller file",
         ),
     ]

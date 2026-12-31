@@ -475,38 +475,16 @@ python3 scripts/evaluation.py \
 
 ## Command-Line Options
 
-```
-usage: evaluation.py [-h] [-t {stdio,sse,http}] [--base-url BASE_URL]
-                     [--api-key-env API_KEY_ENV] [-m MODEL] [-c COMMAND]
-                     [-a ARG] [-e KEY=VALUE] [-u URL] [-H 'Key: Value']
-                     [-o OUTPUT] [--card CARD] eval_file
-
-positional arguments:
-  eval_file             Path to evaluation XML file
-
-optional arguments:
-  -h, --help            Show help message
-  -t, --transport       Transport type: stdio, sse, or http (default: stdio)
-  --base-url            OpenAI-compatible API base URL (default: $EVAL_API_BASE or $OPENAI_BASE_URL)
-  --api-key-env         Environment variable holding the API key (default: EVAL_API_KEY; fallback: $OPENAI_API_KEY)
-  -m, --model           Model id (default: $EVAL_MODEL)
-  -o, --output          Output file for report (default: print to stdout)
-  --card                Also write the result as JSON for the skill's evaluation card
-
-stdio options:
-  -c, --command         Command to run MCP server (e.g., python3, node)
-  -a, --args            Argument for the command (e.g., server.py); repeat for more
-  -e, --env             Environment variable in KEY=VALUE format; repeat for more
-
-sse/http options:
-  -u, --url             MCP server URL
-  -H, --header          HTTP header in 'Key: Value' format; repeat for more
-```
+Run `python3 scripts/evaluation.py --help` for the full option list. The flags
+used here are `-t/--transport` (stdio, sse or http), `--base-url` /
+`--api-key-env` / `-m` (or `EVAL_API_BASE` / `EVAL_API_KEY` / `EVAL_MODEL`), the
+stdio trio `-c` / `-a` / `-e`, the sse/http pair `-u` / `-H`, `-o/--output`,
+`--card`, and the trailing `eval_file`.
 
 `-a`, `-e` and `-H` each take one value and can be repeated, so the trailing
 `eval_file` is never swallowed by a flag. Write `-a=-y` for a server argument
-that itself starts with `-`. A complete runnable example lives in
-`scripts/example_evaluation.xml`.
+that itself starts with `-`. `scripts/example_evaluation.xml` holds a minimal
+XML file to copy.
 
 ## Output
 

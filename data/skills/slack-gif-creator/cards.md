@@ -12,6 +12,6 @@ ready = write_slack_card('my.gif', 'slack_check.json', is_emoji=True)
 skill `slack-gif-creator`, card `slack-check`, `file` set to
 `slack_check.json`. The card (`ui/slack-check.xml`, previewed by
 `metadata.cards.slack-check`) shows dimensions, size, frame rate and colors,
-each passing or with what to change. `ready` says whether all four pass, so
-this replaces `is_slack_ready`. Don't repeat the checks in your reply; send
-the GIF itself as a file as usual.
+each passing or with what to change. `ready` says whether all four pass, the
+same verdict `is_slack_ready` gives. Don't repeat the checks in your reply;
+send the GIF itself as a file as usual.

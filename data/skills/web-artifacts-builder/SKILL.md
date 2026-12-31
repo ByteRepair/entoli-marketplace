@@ -50,7 +50,7 @@ This creates a fully configured project with:
 
 ### Step 2: Develop Your Artifact
 
-To build the artifact, edit the generated files. See **Common Development Tasks** below for guidance.
+To build the artifact, edit the generated files.
 
 ### Step 3: Bundle to Single HTML File
 
