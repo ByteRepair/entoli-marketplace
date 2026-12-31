@@ -69,6 +69,10 @@ def write_slack_card(
         "checks": checks,
     }
     Path(card_path).write_text(json.dumps(card, indent=2))
+    print(
+        'Show with the show_card tool: skill "slack-gif-creator", '
+        f'card "slack-check", file "{card_path}"'
+    )
     return not failing
 
 

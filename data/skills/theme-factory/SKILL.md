@@ -30,8 +30,7 @@ To apply styling to a slide deck or other artifact:
 2. **Ask for their choice**: Ask which theme to apply to the deck
 3. **Wait for selection**: Get explicit confirmation about the chosen theme
 4. **Apply the theme**: Once a theme has been chosen, apply the selected theme's colors and fonts to the deck/artifact
-
-To show a theme as a card, see [cards.md](cards.md).
+5. **Show the theme card**: Call `show_card` with skill `theme-factory`, card `theme` and `data` built from the theme file (`name`, `summary`, `colors`, `fonts`; see [cards.md](cards.md)). The card shows the colours and fonts, so don't list them again in your reply.
 
 ## Themes Available
 
@@ -64,4 +63,4 @@ After a preferred theme is selected:
 4. Maintain the theme's visual identity across all slides
 
 ## Create your Own Theme
-To handle cases where none of the existing themes work for an artifact, create a custom theme. Based on provided inputs, generate a new theme similar to the ones above. Give the theme a similar name describing what the font/color combinations represent. Use any basic description provided to choose appropriate colors/fonts. After generating the theme, show it for review and verification. Following that, apply the theme as described above.
+To handle cases where none of the existing themes work for an artifact, create a custom theme. Based on provided inputs, generate a new theme similar to the ones above. Give the theme a similar name describing what the font/color combinations represent. Use any basic description provided to choose appropriate colors/fonts. After generating the theme, show it for review and verification with `show_card` (skill `theme-factory`, card `theme`, `data` from the theme; see [cards.md](cards.md)). Following that, apply the theme as described above.

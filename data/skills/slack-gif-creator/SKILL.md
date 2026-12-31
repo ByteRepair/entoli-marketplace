@@ -46,7 +46,16 @@ for i in range(12):
 
 # 3. Save with optimization
 builder.save('output.gif', num_colors=48, optimize_for_emoji=True)
+
+# 4. Write the Slack checks for the slack-check card
+from core.slack_card import write_slack_card
+ready = write_slack_card('output.gif', 'slack_check.json', is_emoji=True)
 ```
+
+Call `show_card` with skill `slack-gif-creator`, card `slack-check` and
+`file` set to `slack_check.json`; `write_slack_card` prints the exact line.
+The card shows the checks, so don't repeat them in your reply; send the GIF
+itself as a file.
 
 ## Drawing Graphics
 
@@ -138,7 +147,10 @@ if is_slack_ready('my.gif'):
     print("Ready!")
 ```
 
-To show the checks as a card, see [cards.md](cards.md).
+To show the checks to the user, write the card with
+`core.slack_card.write_slack_card`, which prints the `show_card` line to call
+(skill `slack-gif-creator`, card `slack-check`, `file` the JSON it wrote); see
+[cards.md](cards.md). `validate_gif` remains for programmatic checks.
 
 ### Easing Functions (`core.easing`)
 Smooth motion instead of linear:

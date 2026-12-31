@@ -5,8 +5,9 @@ Provides constraints, validation tools, and animation concepts. Use when
 users request animated GIFs for Slack like "make me a GIF of X doing Y for
 Slack."
 
-Includes an Entoli card (`ui/slack-check.xml`) that shows the GIF's Slack
-checks; see `cards.md`.
+Includes an Entoli card, skill `slack-gif-creator` card `slack-check`
+(`ui/slack-check.xml`, previewed by `metadata.cards.slack-check`), that shows
+the GIF's Slack checks when the model calls `show_card`; see `cards.md`.
 
 Ported from `anthropics/skills` (`skills/slack-gif-creator`, commit `719bc4d`)
 and modified for Entoli. The upstream licence travels with it in `LICENSE.txt`

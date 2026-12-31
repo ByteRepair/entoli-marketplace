@@ -1,6 +1,8 @@
 # Showing a Theme as a Card
 
-When a theme is chosen, or a custom one is made for review, call `show_card` with skill `theme-factory`, card `theme` and `data` taken from the theme's file:
+When a theme is chosen, or a custom one is made for review, call `show_card`
+with skill `theme-factory`, card `theme` and `data` inline, built from the
+theme's file:
 
 ```json
 {
@@ -16,4 +18,7 @@ When a theme is chosen, or a custom one is made for review, call `show_card` wit
 }
 ```
 
-Write each `hex` as `#rrggbb`. The card shows the colours and fonts, so don't list them again in your reply.
+Write each `hex` as `#rrggbb`. `summary` is optional and draws as the card's
+caption. The card is `ui/theme.xml`; the same data in the SKILL.md's
+`metadata.cards.theme` previews it on the skill's page. The card shows the
+colours and fonts, so don't list them again in your reply.
