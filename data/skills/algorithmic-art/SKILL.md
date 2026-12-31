@@ -1,18 +1,18 @@
 ---
 name: algorithmic-art
 description: Creating algorithmic art using p5.js with seeded randomness and interactive parameter exploration. Use this when users request creating art using code, generative art, algorithmic art, flow fields, or particle systems. Create original algorithmic art rather than copying existing artists' work to avoid copyright violations.
-license: Complete terms in LICENSE.txt
+license: Apache-2.0
 metadata:
   author: Entoli
   version: 1.1.0
   tags: internal
 ---
 
-Algorithmic philosophies are computational aesthetic movements that are then expressed through code. Output .md files (philosophy), .html files (interactive viewer), and .js files (generative algorithms).
+Algorithmic philosophies are computational aesthetic movements that are then expressed through code. Output an .md file (philosophy) and one self-contained .html file (interactive viewer, with the p5.js algorithm inline and `p5.min.js` beside it).
 
 This happens in two steps:
 1. Algorithmic Philosophy Creation (.md file)
-2. Express by creating p5.js generative art (.html + .js files)
+2. Express by creating p5.js generative art (one .html artifact)
 
 First, undertake this task:
 
@@ -111,9 +111,9 @@ With the philosophy AND conceptual framework established, express it through cod
 **CRITICAL: BEFORE writing any HTML:**
 
 1. **Read** `templates/viewer.html` using the `read` tool
-2. **Study** the exact structure, styling, and template branding
+2. **Study** the exact structure and styling
 3. **Use that file as the LITERAL STARTING POINT** - not just inspiration
-4. **Keep all FIXED sections exactly as shown** (header, sidebar structure, template colors/fonts, seed controls, action buttons)
+4. **Keep all FIXED sections exactly as shown** (sidebar structure, the CSS and tokens, seed controls, Reset button)
 5. **Replace only the VARIABLE sections** marked in the file's comments (algorithm, parameters, UI controls for parameters)
 
 **Avoid:**
@@ -124,7 +124,7 @@ With the philosophy AND conceptual framework established, express it through cod
 
 **Follow these practices:**
 - ✅ Copy the template's exact HTML structure
-- ✅ Keep the template's styling (fonts, light colors, gradient backdrop)
+- ✅ Keep the template's styling (the Entoli tokens; fonts are Playfair Display and Source Serif 4 with serif fallbacks)
 - ✅ Maintain the sidebar layout (Seed → Parameters → Colors? → Actions)
 - ✅ Replace only the p5.js algorithm and parameter controls
 
@@ -235,15 +235,13 @@ In Entoli, write the HTML into the workspace, copy `templates/p5.min.js` from th
 The `templates/viewer.html` file is the foundation. It contains the exact structure and styling needed.
 
 **FIXED (always include exactly as shown):**
-- Layout structure (header, sidebar, main canvas area)
-- Template branding (UI colors, fonts, gradients)
+- Layout structure (sidebar controls, canvas area)
+- The template's UI styling: Entoli's artifact base stylesheet (cream surface, near-black ink, one deep-red accent, Playfair Display over Source Serif 4) with the template's token variables and fallbacks — no separate palette
 - Seed section in sidebar:
-  - Seed display
+  - Seed number input
   - Previous/Next buttons
   - Random button
-  - Jump to seed input + Go button
 - Actions section in sidebar:
-  - Regenerate button
   - Reset button
 
 **VARIABLE (customize for each artwork):**
@@ -278,32 +276,7 @@ The `templates/viewer.html` file is the foundation. It contains the exact struct
 - Generate 100 variations when requested (seeds 1-100)
 
 **3. Single Artifact Structure**
-```html
-<!DOCTYPE html>
-<html>
-<head>
-  <!-- p5.min.js sits beside this HTML file; the artifact viewer has no network -->
-  <script src="p5.min.js"></script>
-  <style>
-    /* All styling inline - clean, minimal */
-    /* Canvas on top, controls below */
-  </style>
-</head>
-<body>
-  <div id="canvas-container"></div>
-  <div id="controls">
-    <!-- All parameter controls -->
-  </div>
-  <script>
-    // ALL p5.js code inline here
-    // Parameter objects, classes, functions
-    // setup() and draw()
-    // UI handlers
-    // Everything self-contained
-  </script>
-</body>
-</html>
-```
+Take the real structure from `templates/viewer.html`: a `.viewer` flex row with `<aside class="sidebar">` (masthead, seed, parameters, colors, actions) beside `<div class="canvas-area">` holding `#canvas-container`; every style and the whole p5.js algorithm are inline, and `p5.min.js` is the one sibling file.
 
 **CRITICAL**: This is a single artifact. Everything is inline except `p5.min.js`, which sits beside the HTML file.
 
@@ -312,8 +285,8 @@ The `templates/viewer.html` file is the foundation. It contains the exact struct
 The sidebar structure:
 
 **1. Seed (FIXED)** - Always include exactly as shown:
-- Seed display
-- Prev/Next/Random/Jump buttons
+- Seed input
+- Prev/Next/Random buttons
 
 **2. Parameters (VARIABLE)** - Create controls for the art:
 ```html
@@ -331,15 +304,13 @@ Add as many control-group divs as there are parameters.
 - Skip if the art is monochrome
 
 **4. Actions (FIXED)** - Always include exactly as shown:
-- Regenerate button
 - Reset button
-- Download PNG button
 
 **Requirements**:
-- Seed controls must work (prev/next/random/jump/display)
-- All parameters must have UI controls
-- Regenerate, Reset, Download buttons must work
-- Keep the template's branding (UI styling, not art colors)
+- Seed controls must work (prev/next/random/input)
+- All parameters must have UI controls that update the art
+- Reset must restore the defaults
+- Keep the template's UI styling (the Entoli tokens, not art colors)
 
 ### USING THE ARTIFACT
 
@@ -375,7 +346,7 @@ Each request is unique. The process involves:
 5. **Build matching UI controls** - Sliders/inputs for those parameters
 
 **The constants**:
-- Template branding (colors, fonts, layout)
+- Template styling (layout, tokens, fonts)
 - Seed navigation (always present)
 - Self-contained HTML artifact
 
@@ -394,10 +365,10 @@ To achieve the best results, trust creativity and let the philosophy guide the i
 This skill includes helpful templates and documentation:
 
 - **templates/viewer.html**: REQUIRED STARTING POINT for all HTML artifacts.
-  - This is the foundation - contains the exact structure and template branding
-  - **Keep unchanged**: Layout structure, sidebar organization, template colors/fonts, seed controls, action buttons
+  - This is the foundation - contains the exact structure and the Entoli styling
+  - **Keep unchanged**: Layout structure, sidebar organization, the CSS and tokens, seed controls, Reset button
   - **Replace**: The p5.js algorithm, parameter definitions, and UI controls in Parameters section
-  - The extensive comments in the file mark exactly what to keep vs replace
+  - The comments in the file mark what to keep vs replace
 
 - **templates/generator_template.js**: Reference for p5.js best practices and code structure principles.
   - Shows how to organize parameters, use seeded randomness, structure classes
@@ -407,5 +378,5 @@ This skill includes helpful templates and documentation:
 **Critical reminder**:
 - The **template is the STARTING POINT**, not inspiration
 - The **algorithm is where to create** something unique
-- Don't copy the flow field example - build what the philosophy demands
-- But DO keep the exact UI structure and template branding from the template
+- Don't keep the placeholder flow-field parameter names - build what the philosophy demands
+- But DO keep the exact UI structure and styling from the template

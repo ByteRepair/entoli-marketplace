@@ -1,7 +1,7 @@
 ---
 name: slack-gif-creator
 description: Knowledge and utilities for creating animated GIFs optimized for Slack. Provides constraints, validation tools, and animation concepts. Use when users request animated GIFs for Slack like "make me a GIF of X doing Y for Slack."
-license: Complete terms in LICENSE.txt
+license: Apache-2.0
 metadata:
   author: Entoli
   version: 1.1.0
@@ -21,7 +21,7 @@ A toolkit providing utilities and knowledge for creating animated GIFs optimized
 - Message GIFs: 480x480
 
 **Parameters:**
-- FPS: 10-30 (lower is smaller file size)
+- FPS: 10-30 (lower is smaller file size; GIF stores delays in 10 ms steps, so 30 fps plays at 33 fps and the check accepts that)
 - Colors: 48-128 (fewer = smaller file size)
 - Duration: Keep under 3 seconds for emoji GIFs
 
@@ -157,8 +157,8 @@ Smooth motion instead of linear:
 ```python
 from core.easing import interpolate
 
-# Progress from 0.0 to 1.0
-t = i / (num_frames - 1)
+# Progress from 0.0 to 1.0 (guard a single-frame animation)
+t = i / max(1, num_frames - 1)
 
 # Apply easing
 y = interpolate(start=0, end=400, t=t, easing='ease_out')
@@ -270,5 +270,5 @@ Be creative! Combine concepts (bouncing + rotating, pulsing + sliding, etc.) and
 ## Dependencies
 
 ```bash
-pip install pillow imageio numpy
+python3 -m pip install pillow imageio numpy
 ```

@@ -6,9 +6,19 @@ if ! command -v node &> /dev/null || ! command -v npm &> /dev/null; then
   exit 1
 fi
 
+if [ "$(node -v | cut -d'v' -f2 | cut -d'.' -f1)" -lt 18 ]; then
+  echo "❌ Error: Node.js 18 or higher is required"
+  echo "   Current version: $(node -v)"
+  exit 1
+fi
+
 # Use pnpm from PATH; if it is missing run it through npx, so nothing is
 # installed globally on the user's machine.
 if ! command -v pnpm &> /dev/null; then
+  if ! command -v npx &> /dev/null; then
+    echo "❌ Error: pnpm is not installed and npx is not available."
+    exit 1
+  fi
   pnpm() { npx --yes pnpm "$@"; }
 fi
 
@@ -27,9 +37,11 @@ if [ ! -f "index.html" ]; then
   exit 1
 fi
 
-# Install bundling dependencies
-echo "📦 Installing bundling dependencies..."
-pnpm add -D parcel @parcel/config-default parcel-resolver-tspaths html-inline
+# Install bundling dependencies only when they are not already there
+if [ ! -x "node_modules/.bin/parcel" ] || [ ! -x "node_modules/.bin/html-inline" ]; then
+  echo "📦 Installing bundling dependencies..."
+  pnpm add -D parcel @parcel/config-default parcel-resolver-tspaths html-inline
+fi
 
 # Create Parcel config with tspaths resolver
 if [ ! -f ".parcelrc" ]; then

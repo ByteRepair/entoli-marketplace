@@ -190,7 +190,8 @@ Skills spec's examples are written):
 - `metadata:` entries are `key: value` lines indented under it at one uniform
   indent; its values are strings. `metadata.cards:` is Entoli's map of card
   name to the JSON a skill's `ui/<name>.xml` card previews with; the
-  marketplace keeps it and reads no marketplace field from it.
+  marketplace keeps it in the entry's `SKILL.md` and reads no marketplace
+  field from it.
 - `tags` is a comma-separated plain string, not a YAML list.
 - Folded (`>-`) and literal (`|`) block scalars, quoting, and comments are
   accepted, so long descriptions may span lines.

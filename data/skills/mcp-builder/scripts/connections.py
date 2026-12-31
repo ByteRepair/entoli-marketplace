@@ -1,5 +1,6 @@
 """Lightweight connection handling for MCP servers."""
 
+import os
 from abc import ABC, abstractmethod
 from contextlib import AsyncExitStack
 from typing import Any
@@ -7,7 +8,12 @@ from typing import Any
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.sse import sse_client
 from mcp.client.stdio import stdio_client
-from mcp.client.streamable_http import streamablehttp_client
+
+
+def _content_text(content: Any) -> str:
+    """Plain text of an MCP content list, for error messages."""
+    parts = [getattr(item, "text", None) or repr(item) for item in content or []]
+    return "\n".join(part for part in parts if part)
 
 
 class MCPConnection(ABC):
@@ -67,6 +73,10 @@ class MCPConnection(ABC):
     async def call_tool(self, tool_name: str, arguments: dict[str, Any]) -> Any:
         """Call a tool on the MCP server with provided arguments."""
         result = await self.session.call_tool(tool_name, arguments=arguments)
+        if getattr(result, "isError", False):
+            raise RuntimeError(_content_text(result.content) or f"tool {tool_name} reported an error")
+        if not result.content and getattr(result, "structuredContent", None):
+            return result.structuredContent
         return result.content
 
 
@@ -77,7 +87,8 @@ class MCPConnectionStdio(MCPConnection):
         super().__init__()
         self.command = command
         self.args = args or []
-        self.env = env
+        # MCP uses env instead of the default environment, so merge over it.
+        self.env = {**os.environ, **(env or {})} if env else None
 
     def _create_context(self):
         return stdio_client(
@@ -106,6 +117,10 @@ class MCPConnectionHTTP(MCPConnection):
         self.headers = headers or {}
 
     def _create_context(self):
+        # Imported here so stdio and SSE work on MCP versions without
+        # Streamable HTTP.
+        from mcp.client.streamable_http import streamablehttp_client
+
         return streamablehttp_client(url=self.url, headers=self.headers)
 
 

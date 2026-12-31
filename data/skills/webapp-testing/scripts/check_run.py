@@ -4,8 +4,10 @@ Record a Playwright run's checks as JSON for the skill's test-run card.
     import sys; sys.path.insert(0, "scripts")
     from check_run import CheckRun
 
+    page = browser.new_page()
     run = CheckRun("Checkout flow")
-    run.watch(page)                      # counts console errors
+    run.watch(page)                      # before page.goto, or load errors are missed
+    page.goto("http://localhost:5173")
     with run.check("Cart shows the item"):
         expect(page.locator(".cart li")).to_have_count(1)
     run.write("test_run.json")
@@ -27,7 +29,11 @@ class CheckRun:
         self.console_errors = 0
 
     def watch(self, page) -> None:
-        """Count the page's console errors and uncaught exceptions."""
+        """Count the page's console errors and uncaught exceptions.
+
+        Call before page.goto: errors raised while the page loads are only
+        seen by listeners attached beforehand.
+        """
         page.on("console", self._on_console)
         page.on("pageerror", self._on_page_error)
 
@@ -62,7 +68,7 @@ class CheckRun:
         if self.console_errors:
             plural = "" if self.console_errors == 1 else "s"
             card["console"] = f"{self.console_errors} console error{plural}"
-        Path(path).write_text(json.dumps(card, indent=2))
+        Path(path).write_text(json.dumps(card, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

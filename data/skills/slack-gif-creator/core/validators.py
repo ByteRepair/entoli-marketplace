@@ -2,19 +2,72 @@
 """
 Validators - Check if GIFs meet Slack's requirements.
 
-These validators help ensure your GIFs meet Slack's size and dimension constraints.
+These validators help ensure your GIFs meet Slack's size, dimension, frame
+rate and color constraints.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+MAX_SIZE_MB = 5.0
+FPS_RANGE = (10, 30)
+MAX_COLORS = 128
+
+
+def gif_stats(gif_path: str | Path) -> dict:
+    """Dimensions, size, frames, timing and color count, in one pass over the GIF."""
+    from PIL import Image
+
+    gif_path = Path(gif_path)
+    size_bytes = gif_path.stat().st_size
+    frames = duration_ms = colors = 0
+    with Image.open(gif_path) as img:
+        width, height = img.size
+        while True:
+            try:
+                img.seek(frames)
+            except EOFError:
+                break
+            frames += 1
+            duration_ms += img.info.get("duration", 100)
+            # Frames after the first decode as RGB composites, which can pass
+            # 256 colors; getcolors then gives None.
+            found = img.getcolors(maxcolors=257)
+            colors = max(colors, len(found) if found else 257)
+    return {
+        "file": str(gif_path),
+        "width": width,
+        "height": height,
+        "size_kb": size_bytes / 1024,
+        "size_mb": size_bytes / 1024 / 1024,
+        "frame_count": frames,
+        "duration_ms": duration_ms,
+        "duration_seconds": duration_ms / 1000 if duration_ms else None,
+        "fps": frames * 1000 / duration_ms if duration_ms else None,
+        "colors": colors,
+    }
+
+
+def fps_in_range(frames: int, duration_ms: int) -> bool:
+    """Whether a GIF's average frame delay lands in [FPS_RANGE].
+
+    GIF delays are stored in hundredths of a second, so 30 fps is written as
+    30 ms frames and plays at 33 fps. The 5 ms allowance accepts that rounding
+    at either end of the range.
+    """
+    if not frames or not duration_ms:
+        return False
+    low, high = FPS_RANGE
+    avg_ms = duration_ms / frames
+    return 1000.0 / high - 5.0 <= avg_ms <= 1000.0 / low + 5.0
+
 
 def validate_gif(
     gif_path: str | Path, is_emoji: bool = True, verbose: bool = True
 ) -> tuple[bool, dict]:
     """
-    Validate GIF for Slack (dimensions, size, frame count).
+    Validate GIF for Slack (dimensions, size, frame rate, colors).
 
     Args:
         gif_path: Path to GIF file
@@ -24,50 +77,24 @@ def validate_gif(
     Returns:
         Tuple of (passes: bool, results: dict with all details)
     """
-    from PIL import Image
-
     gif_path = Path(gif_path)
 
     if not gif_path.exists():
         return False, {"error": f"File not found: {gif_path}"}
 
-    # Get file size
-    size_bytes = gif_path.stat().st_size
-    size_kb = size_bytes / 1024
-    size_mb = size_kb / 1024
-
-    # Get dimensions and frame info
     try:
-        with Image.open(gif_path) as img:
-            width, height = img.size
-
-            # Count frames
-            frame_count = 0
-            try:
-                while True:
-                    img.seek(frame_count)
-                    frame_count += 1
-            except EOFError:
-                pass
-
-            # Get duration
-            try:
-                duration_ms = img.info.get("duration", 100)
-                total_duration = (duration_ms * frame_count) / 1000
-                fps = frame_count / total_duration if total_duration > 0 else 0
-            except:
-                total_duration = None
-                fps = None
-
+        stats = gif_stats(gif_path)
     except Exception as e:
         return False, {"error": f"Failed to read GIF: {e}"}
 
-    # Validate dimensions
+    width, height = stats["width"], stats["height"]
+
     if is_emoji:
         optimal = width == height == 128
         acceptable = width == height and 64 <= width <= 128
         dim_pass = acceptable
     else:
+        optimal = None
         aspect_ratio = (
             max(width, height) / min(width, height)
             if min(width, height) > 0
@@ -75,49 +102,57 @@ def validate_gif(
         )
         dim_pass = aspect_ratio <= 2.0 and 320 <= min(width, height) <= 640
 
+    size_pass = stats["size_mb"] <= MAX_SIZE_MB
+    fps_pass = fps_in_range(stats["frame_count"], stats["duration_ms"])
+    colors_pass = stats["colors"] <= MAX_COLORS
+    passes = dim_pass and size_pass and fps_pass and colors_pass
+
     results = {
-        "file": str(gif_path),
-        "passes": dim_pass,
-        "width": width,
-        "height": height,
-        "size_kb": size_kb,
-        "size_mb": size_mb,
-        "frame_count": frame_count,
-        "duration_seconds": total_duration,
-        "fps": fps,
+        **stats,
+        "passes": passes,
+        "dimensions_pass": dim_pass,
+        "size_pass": size_pass,
+        "fps_pass": fps_pass,
+        "colors_pass": colors_pass,
         "is_emoji": is_emoji,
-        "optimal": optimal if is_emoji else None,
+        "optimal": optimal,
     }
 
-    # Print if verbose
     if verbose:
+        fps = stats["fps"]
+        total_duration = stats["duration_seconds"]
         print(f"\nValidating {gif_path.name}:")
         print(
             f"  Dimensions: {width}x{height}"
             + (
                 f" ({'optimal' if optimal else 'acceptable'})"
-                if is_emoji and acceptable
+                if is_emoji and dim_pass
                 else ""
             )
         )
         print(
-            f"  Size: {size_kb:.1f} KB"
-            + (f" ({size_mb:.2f} MB)" if size_mb >= 1.0 else "")
+            f"  Size: {stats['size_kb']:.1f} KB"
+            + (f" ({stats['size_mb']:.2f} MB)" if stats["size_mb"] >= 1.0 else "")
         )
         print(
-            f"  Frames: {frame_count}"
+            f"  Frames: {stats['frame_count']}"
             + (f" @ {fps:.1f} fps ({total_duration:.1f}s)" if fps else "")
         )
+        print(f"  Colors: {stats['colors']}")
 
         if not dim_pass:
             print(
                 f"  Note: {'Emoji should be 128x128' if is_emoji else 'Unusual dimensions for Slack'}"
             )
+        if not size_pass:
+            print(f"  Note: Over {MAX_SIZE_MB:g} MB - consider fewer frames/colors")
+        if not fps_pass:
+            low, high = FPS_RANGE
+            print(f"  Note: Frame rate should be {low} to {high} fps")
+        if not colors_pass:
+            print(f"  Note: Over {MAX_COLORS} colors - fewer colors make a smaller file")
 
-        if size_mb > 5.0:
-            print(f"  Note: Large file size - consider fewer frames/colors")
-
-    return dim_pass, results
+    return passes, results
 
 
 def is_slack_ready(
@@ -132,7 +167,7 @@ def is_slack_ready(
         verbose: Print feedback
 
     Returns:
-        True if dimensions are acceptable
+        True if every Slack check passes
     """
     passes, _ = validate_gif(gif_path, is_emoji, verbose)
     return passes

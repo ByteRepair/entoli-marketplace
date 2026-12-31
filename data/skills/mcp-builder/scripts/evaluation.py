@@ -23,6 +23,9 @@ from typing import Any
 from connections import create_connection
 from evaluation_card import write_evaluation_card
 
+# Model turns one task may take before the run gives up on it.
+MAX_TURNS = 25
+
 EVALUATION_PROMPT = """You are an AI assistant with access to tools.
 
 When given a task, you MUST:
@@ -62,23 +65,23 @@ def parse_evaluation_file(file_path: Path) -> list[dict[str, Any]]:
     """Parse XML evaluation file with qa_pair elements."""
     try:
         tree = ET.parse(file_path)
-        root = tree.getroot()
-        evaluations = []
+    except (ET.ParseError, OSError) as e:
+        raise ValueError(f"Cannot parse evaluation file {file_path}: {e}") from e
 
-        for qa_pair in root.findall(".//qa_pair"):
-            question_elem = qa_pair.find("question")
-            answer_elem = qa_pair.find("answer")
+    root = tree.getroot()
+    evaluations = []
 
-            if question_elem is not None and answer_elem is not None:
-                evaluations.append({
-                    "question": (question_elem.text or "").strip(),
-                    "answer": (answer_elem.text or "").strip(),
-                })
+    for qa_pair in root.findall(".//qa_pair"):
+        question_elem = qa_pair.find("question")
+        answer_elem = qa_pair.find("answer")
 
-        return evaluations
-    except Exception as e:
-        print(f"Error parsing evaluation file {file_path}: {e}")
-        return []
+        if question_elem is not None and answer_elem is not None:
+            evaluations.append({
+                "question": (question_elem.text or "").strip(),
+                "answer": (answer_elem.text or "").strip(),
+            })
+
+    return evaluations
 
 
 def extract_xml_content(text: str, tag: str) -> str | None:
@@ -112,16 +115,17 @@ def chat_completion(
     tools: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """One chat completion from an OpenAI-compatible endpoint."""
+    payload: dict[str, Any] = {
+        "model": model,
+        "messages": messages,
+        "max_tokens": 4096,
+    }
+    # An empty tools array is rejected by OpenAI; leave the key out instead.
+    if tools:
+        payload["tools"] = tools
     request = urllib.request.Request(
         base_url.rstrip("/") + "/chat/completions",
-        data=json.dumps(
-            {
-                "model": model,
-                "messages": messages,
-                "tools": tools,
-                "max_tokens": 4096,
-            }
-        ).encode("utf-8"),
+        data=json.dumps(payload).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {api_key}",
@@ -134,6 +138,8 @@ def chat_completion(
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", errors="replace")
         raise RuntimeError(f"{base_url} answered {e.code}: {detail}") from e
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as e:
+        raise RuntimeError(f"Request to {base_url} failed: {e}") from e
 
 
 async def agent_loop(
@@ -151,21 +157,34 @@ async def agent_loop(
     ]
     tool_metrics: dict[str, Any] = {}
 
-    while True:
+    for _ in range(MAX_TURNS):
         response = await asyncio.to_thread(
             chat_completion, base_url, api_key, model, messages, tools
         )
-        message = response["choices"][0]["message"]
+        choices = response.get("choices") or []
+        if not choices:
+            raise RuntimeError(f"Response from {base_url} had no choices: {response}")
+        message = choices[0].get("message") or {}
         tool_calls = message.get("tool_calls") or []
-        messages.append(message)
+        # Echo only the fields every endpoint accepts; provider extras (refusal,
+        # reasoning_content, ...) are rejected on the next call.
+        assistant: dict[str, Any] = {"role": "assistant", "content": message.get("content")}
+        if tool_calls:
+            assistant["tool_calls"] = tool_calls
+        messages.append(assistant)
         if not tool_calls:
             return message.get("content"), tool_metrics
 
         for call in tool_calls:
-            function = call["function"]
-            tool_name = function["name"]
+            function = call.get("function") or {}
+            tool_name = function.get("name", "")
+            raw_arguments = function.get("arguments")
             try:
-                tool_input = json.loads(function.get("arguments") or "{}")
+                tool_input = (
+                    raw_arguments
+                    if isinstance(raw_arguments, dict)
+                    else json.loads(raw_arguments or "{}")
+                )
             except json.JSONDecodeError:
                 tool_input = {}
 
@@ -192,6 +211,8 @@ async def agent_loop(
                 "tool_call_id": call.get("id", ""),
                 "content": tool_response,
             })
+
+    raise RuntimeError(f"Model did not finish the task within {MAX_TURNS} turns")
 
 
 async def evaluate_single_task(
@@ -279,14 +300,31 @@ async def run_evaluation(
     print(f"📋 Loaded {len(tools)} tools from MCP server")
 
     qa_pairs = parse_evaluation_file(eval_path)
+    if not qa_pairs:
+        raise ValueError(f"No <qa_pair> entries with <question> and <answer> in {eval_path}")
     print(f"📋 Loaded {len(qa_pairs)} evaluation tasks")
 
     results = []
     for i, qa_pair in enumerate(qa_pairs):
         print(f"Processing task {i + 1}/{len(qa_pairs)}")
-        result = await evaluate_single_task(
-            base_url, api_key, model, qa_pair, chat_tools, connection, i
-        )
+        try:
+            result = await evaluate_single_task(
+                base_url, api_key, model, qa_pair, chat_tools, connection, i
+            )
+        except Exception as e:
+            # One failed task scores zero; the rest of the run still reports.
+            print(f"Task {i + 1} failed: {e}")
+            result = {
+                "question": qa_pair["question"],
+                "expected": qa_pair["answer"],
+                "actual": None,
+                "score": 0,
+                "total_duration": 0.0,
+                "tool_calls": {},
+                "num_tool_calls": 0,
+                "summary": None,
+                "feedback": f"Task failed: {e}",
+            }
         results.append(result)
 
     if card:
@@ -390,14 +428,14 @@ async def main():
         epilog="""
 Examples:
   # Evaluate a local stdio MCP server
-  python evaluation.py -t stdio -c python -a my_server.py eval.xml
+  python3 evaluation.py -t stdio -c python3 -a my_server.py eval.xml
 
   # Evaluate an SSE MCP server
-  python evaluation.py -t sse -u https://example.com/mcp -H "Authorization: Bearer token" eval.xml
+  python3 evaluation.py -t sse -u https://example.com/mcp -H "Authorization: Bearer token" eval.xml
 
   # Evaluate an HTTP MCP server through an OpenAI-compatible endpoint
   EVAL_API_BASE=https://api.openai.com/v1 EVAL_API_KEY=... EVAL_MODEL=gpt-4o \\
-    python evaluation.py -t http -u https://example.com/mcp eval.xml
+    python3 evaluation.py -t http -u https://example.com/mcp eval.xml
         """,
     )
 
@@ -409,12 +447,13 @@ Examples:
 
     stdio_group = parser.add_argument_group("stdio options")
     stdio_group.add_argument("-c", "--command", help="Command to run MCP server (stdio only)")
-    stdio_group.add_argument("-a", "--args", nargs="+", help="Arguments for the command (stdio only)")
-    stdio_group.add_argument("-e", "--env", nargs="+", help="Environment variables in KEY=VALUE format (stdio only)")
+    # append, not nargs="+": a greedy flag swallows the positional eval_file.
+    stdio_group.add_argument("-a", "--args", action="append", metavar="ARG", help="Argument for the command; repeat for more (stdio only)")
+    stdio_group.add_argument("-e", "--env", action="append", metavar="KEY=VALUE", help="Environment variable; repeat for more (stdio only)")
 
     remote_group = parser.add_argument_group("sse/http options")
     remote_group.add_argument("-u", "--url", help="MCP server URL (sse/http only)")
-    remote_group.add_argument("-H", "--header", nargs="+", dest="headers", help="HTTP headers in 'Key: Value' format (sse/http only)")
+    remote_group.add_argument("-H", "--header", action="append", dest="headers", metavar="'Key: Value'", help="HTTP header; repeat for more (sse/http only)")
 
     parser.add_argument("-o", "--output", type=Path, help="Output file for evaluation report (default: stdout)")
     parser.add_argument("--card", type=Path, help="Also write the result as JSON for the skill's evaluation card")
@@ -444,17 +483,21 @@ Examples:
 
     print(f"🔗 Connecting to MCP server via {args.transport}...")
 
-    async with connection:
-        print("✅ Connected successfully")
-        report = await run_evaluation(
-            args.eval_file, connection, base_url, api_key, model, args.card
-        )
+    try:
+        async with connection:
+            print("✅ Connected successfully")
+            report = await run_evaluation(
+                args.eval_file, connection, base_url, api_key, model, args.card
+            )
+    except Exception as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
 
-        if args.output:
-            args.output.write_text(report)
-            print(f"\n✅ Report saved to {args.output}")
-        else:
-            print("\n" + report)
+    if args.output:
+        args.output.write_text(report, encoding="utf-8")
+        print(f"\n✅ Report saved to {args.output}")
+    else:
+        print("\n" + report)
 
 
 if __name__ == "__main__":

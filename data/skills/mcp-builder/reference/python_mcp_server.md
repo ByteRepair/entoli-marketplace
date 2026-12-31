@@ -4,6 +4,8 @@
 
 This document provides Python-specific best practices and examples for implementing MCP servers using the MCP Python SDK. It covers server setup, tool registration patterns, input validation with Pydantic, error handling, and complete working examples.
 
+**SDK version:** this guide targets the MCP Python SDK 1.x (`mcp>=1.8,<2`), where `FastMCP` lives in `mcp.server.fastmcp`. Newer SDK releases renamed the server class, so check the installed version before copying these imports. `scripts/evaluation.py` requires the same 1.x range.
+
 ---
 
 ## Quick Reference
@@ -713,7 +715,7 @@ Before finalizing your Python MCP server implementation, ensure:
 - [ ] Constants are defined at module level in UPPER_CASE
 
 ### Testing
-- [ ] Server runs successfully: `python your_server.py --help`
+- [ ] Server runs successfully: `python3 your_server.py --help`
 - [ ] All imports resolve correctly
 - [ ] Sample tool calls work as expected
 - [ ] Error scenarios handled gracefully

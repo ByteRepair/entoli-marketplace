@@ -135,23 +135,22 @@ def build() -> int:
     errors = []
     warnings: list[str] = []
     meta_all = {}
-    local_slugs: dict[str, list[tuple[Path, str]]] = {}
+    local_slugs: dict[str, list[str]] = {}
     locations: dict[str, dict[str, dict]] = {}
     collections: dict[str, dict[str, dict]] = {}
 
     for section in validate.ENTRY_KINDS:
         meta_all[section] = {}
         local_slugs[section] = []
-        # Local entries: the authored data root, validated, indexed, served
+        # Local entries in the authored data root: validated, indexed, served
         # and packaged.
-        root = validate.DATA_ROOT
-        for slug in validate.discover_slugs(section, root):
-            entry_errors = validate.validate_entry(section, slug, root)
+        for slug in validate.discover_slugs(section, validate.DATA_ROOT):
+            entry_errors = validate.validate_entry(section, slug)
             if entry_errors:
                 errors.extend(entry_errors)
                 continue
-            meta_all[section][slug] = entry_meta(section, slug, root)
-            local_slugs[section].append((root, slug))
+            meta_all[section][slug] = entry_meta(section, slug, validate.DATA_ROOT)
+            local_slugs[section].append(slug)
 
         locations[section] = {}
         collections[section] = {}
@@ -193,8 +192,8 @@ def build() -> int:
         # The section index exists even when the section is empty; the
         # directory must be there before any entry copy or index write.
         (SITE / section).mkdir(parents=True, exist_ok=True)
-        for root, slug in local_slugs[section]:
-            src = root / section / slug
+        for slug in local_slugs[section]:
+            src = validate.DATA_ROOT / section / slug
             shutil.copytree(src, SITE / section / slug)
             if section == "skills":
                 package_skill(src, SITE / section / f"{slug}.skill")

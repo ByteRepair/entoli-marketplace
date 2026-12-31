@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from PIL import Image
-
-from .validators import validate_gif
-
-MAX_SIZE_MB = 5.0
-FPS_RANGE = (10, 30)
-MAX_COLORS = 128
+from .validators import (
+    FPS_RANGE,
+    MAX_COLORS,
+    MAX_SIZE_MB,
+    fps_in_range,
+    validate_gif,
+)
 
 
 def write_slack_card(
@@ -31,9 +31,9 @@ def write_slack_card(
     dim_pass, info = validate_gif(gif_path, is_emoji, verbose=False)
     if "error" in info:
         raise ValueError(info["error"])
-    fps, colors = _frame_stats(gif_path)
 
     low, high = FPS_RANGE
+    fps = round(info["fps"]) if info["fps"] else 0
     checks = [
         _check(
             "Dimensions",
@@ -50,12 +50,15 @@ def write_slack_card(
             f"Over {MAX_SIZE_MB:g} MB: use fewer frames or colors",
         ),
         _check(
-            "Frame rate", f"{fps} fps", low <= fps <= high, f"Use {low} to {high} fps"
+            "Frame rate",
+            f"{fps} fps",
+            fps_in_range(info["frame_count"], info["duration_ms"]),
+            f"Use {low} to {high} fps",
         ),
         _check(
             "Colors",
-            "256+" if colors > 256 else str(colors),
-            colors <= MAX_COLORS,
+            "256+" if info["colors"] > 256 else str(info["colors"]),
+            info["colors"] <= MAX_COLORS,
             f"Over {MAX_COLORS}: fewer colors make a smaller file",
         ),
     ]
@@ -68,31 +71,12 @@ def write_slack_card(
         "kind": "Emoji" if is_emoji else "Message GIF",
         "checks": checks,
     }
-    Path(card_path).write_text(json.dumps(card, indent=2))
+    Path(card_path).write_text(json.dumps(card, indent=2), encoding="utf-8")
     print(
         'Show with the show_card tool: skill "slack-gif-creator", '
         f'card "slack-check", file "{card_path}"'
     )
     return not failing
-
-
-def _frame_stats(gif_path: str | Path) -> tuple[int, int]:
-    """The frame rate over every frame's own delay, and the most colors one frame uses."""
-    frames = duration_ms = colors = 0
-    with Image.open(gif_path) as img:
-        try:
-            while True:
-                img.seek(frames)
-                frames += 1
-                duration_ms += img.info.get("duration", 100)
-                # Frames after the first decode as RGB composites, which can
-                # pass 256 colors; getcolors then gives None.
-                found = img.getcolors(maxcolors=257)
-                colors = max(colors, len(found) if found else 257)
-        except EOFError:
-            pass
-    fps = round(frames * 1000 / duration_ms) if duration_ms else 0
-    return fps, colors
 
 
 def _check(name: str, value: str, passed: bool, problem: str) -> dict:

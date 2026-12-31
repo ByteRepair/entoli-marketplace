@@ -1,7 +1,7 @@
 ---
 name: web-artifacts-builder
 description: Suite of tools for creating elaborate, multi-component Entoli HTML artifacts using modern frontend web technologies (React, Tailwind CSS, shadcn/ui). Use for complex artifacts requiring state management, routing, or shadcn/ui components - not for simple single-file HTML/JSX artifacts.
-license: Complete terms in LICENSE.txt
+license: Apache-2.0
 metadata:
   author: Entoli
   version: 1.1.0
@@ -33,9 +33,9 @@ VERY IMPORTANT: To avoid what is often referred to as "AI slop", avoid using exc
 
 ### Step 1: Initialize Project
 
-Run the initialization script to create a new React project:
+Run the initialization script to create a new React project (`<skill-dir>` is this skill's directory, shown when the skill loads):
 ```bash
-bash scripts/init-artifact.sh <project-name>
+bash <skill-dir>/scripts/init-artifact.sh <project-name>
 cd <project-name>
 ```
 
@@ -54,9 +54,9 @@ To build the artifact, edit the generated files. See **Common Development Tasks*
 
 ### Step 3: Bundle to Single HTML File
 
-To bundle the React app into a single HTML artifact:
+From the project root, bundle the React app into a single HTML artifact:
 ```bash
-bash scripts/bundle-artifact.sh
+bash <skill-dir>/scripts/bundle-artifact.sh
 ```
 
 This creates `bundle.html` - a self-contained artifact with all JavaScript, CSS, and dependencies inlined. Publish it in the chat with the `artifact` tool.

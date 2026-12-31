@@ -384,12 +384,12 @@ After creating your evaluation file, you can use the provided evaluation harness
 1. **Install Dependencies**
 
    ```bash
-   pip install -r scripts/requirements.txt
+   python3 -m pip install -r scripts/requirements.txt
    ```
 
    Or install manually:
    ```bash
-   pip install mcp
+   python3 -m pip install "mcp>=1.8,<2"
    ```
 
 2. **Point at an OpenAI-compatible endpoint**
@@ -430,18 +430,18 @@ The evaluation script (`scripts/evaluation.py`) supports three transport types:
 For locally-run MCP servers (script launches the server automatically):
 
 ```bash
-python scripts/evaluation.py \
+python3 scripts/evaluation.py \
   -t stdio \
-  -c python \
+  -c python3 \
   -a my_mcp_server.py \
   evaluation.xml
 ```
 
 With environment variables:
 ```bash
-python scripts/evaluation.py \
+python3 scripts/evaluation.py \
   -t stdio \
-  -c python \
+  -c python3 \
   -a my_mcp_server.py \
   -e API_KEY=abc123 \
   -e DEBUG=true \
@@ -453,7 +453,7 @@ python scripts/evaluation.py \
 For SSE-based MCP servers (you must start the server first):
 
 ```bash
-python scripts/evaluation.py \
+python3 scripts/evaluation.py \
   -t sse \
   -u https://example.com/mcp \
   -H "Authorization: Bearer token123" \
@@ -466,7 +466,7 @@ python scripts/evaluation.py \
 For HTTP-based MCP servers (you must start the server first):
 
 ```bash
-python scripts/evaluation.py \
+python3 scripts/evaluation.py \
   -t http \
   -u https://example.com/mcp \
   -H "Authorization: Bearer token123" \
@@ -478,9 +478,8 @@ python scripts/evaluation.py \
 ```
 usage: evaluation.py [-h] [-t {stdio,sse,http}] [--base-url BASE_URL]
                      [--api-key-env API_KEY_ENV] [-m MODEL] [-c COMMAND]
-                     [-a ARGS [ARGS ...]] [-e ENV [ENV ...]] [-u URL]
-                     [-H HEADERS [HEADERS ...]] [-o OUTPUT] [--card CARD]
-                     eval_file
+                     [-a ARG] [-e KEY=VALUE] [-u URL] [-H 'Key: Value']
+                     [-o OUTPUT] [--card CARD] eval_file
 
 positional arguments:
   eval_file             Path to evaluation XML file
@@ -495,14 +494,18 @@ optional arguments:
   --card                Also write the result as JSON for the skill's evaluation card
 
 stdio options:
-  -c, --command         Command to run MCP server (e.g., python, node)
-  -a, --args            Arguments for the command (e.g., server.py)
-  -e, --env             Environment variables in KEY=VALUE format
+  -c, --command         Command to run MCP server (e.g., python3, node)
+  -a, --args            Argument for the command (e.g., server.py); repeat for more
+  -e, --env             Environment variable in KEY=VALUE format; repeat for more
 
 sse/http options:
   -u, --url             MCP server URL
-  -H, --header          HTTP headers in 'Key: Value' format
+  -H, --header          HTTP header in 'Key: Value' format; repeat for more
 ```
+
+`-a`, `-e` and `-H` each take one value and can be repeated, so the trailing
+`eval_file` is never swallowed by a flag. A complete runnable example lives in
+`scripts/example_evaluation.xml`.
 
 ## Output
 
@@ -525,9 +528,9 @@ The evaluation script generates a detailed report including:
 ### Save Report to File
 
 ```bash
-python scripts/evaluation.py \
+python3 scripts/evaluation.py \
   -t stdio \
-  -c python \
+  -c python3 \
   -a my_server.py \
   -o evaluation_report.md \
   evaluation.xml
@@ -559,7 +562,7 @@ Here's a complete example of creating and running an evaluation:
 2. **Install dependencies**:
 
 ```bash
-pip install -r scripts/requirements.txt
+python3 -m pip install -r scripts/requirements.txt
 export EVAL_API_BASE=https://api.openai.com/v1
 export EVAL_API_KEY=your_api_key
 export EVAL_MODEL=gpt-4o
@@ -568,9 +571,9 @@ export EVAL_MODEL=gpt-4o
 3. **Run evaluation**:
 
 ```bash
-python scripts/evaluation.py \
+python3 scripts/evaluation.py \
   -t stdio \
-  -c python \
+  -c python3 \
   -a github_mcp_server.py \
   -e GITHUB_TOKEN=ghp_xxx \
   -o github_eval_report.md \

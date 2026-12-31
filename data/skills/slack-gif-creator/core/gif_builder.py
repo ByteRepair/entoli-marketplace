@@ -59,7 +59,10 @@ class GIFBuilder:
             self.add_frame(frame)
 
     def optimize_colors(
-        self, num_colors: int = 128, use_global_palette: bool = True
+        self,
+        num_colors: int = 128,
+        use_global_palette: bool = True,
+        frames: list[np.ndarray] | None = None,
     ) -> list[np.ndarray]:
         """
         Reduce colors in all frames using quantization.
@@ -67,20 +70,22 @@ class GIFBuilder:
         Args:
             num_colors: Target number of colors (8-256)
             use_global_palette: Use a single palette for all frames (better compression)
+            frames: Frames to optimize (default: the builder's own frames)
 
         Returns:
             List of color-optimized frames
         """
         optimized = []
+        frames = self.frames if frames is None else frames
 
-        if use_global_palette and len(self.frames) > 1:
+        if use_global_palette and len(frames) > 1:
             # Create a global palette from all frames
             # Sample frames to build palette
-            sample_size = min(5, len(self.frames))
+            sample_size = min(5, len(frames))
             sample_indices = [
-                int(i * len(self.frames) / sample_size) for i in range(sample_size)
+                int(i * len(frames) / sample_size) for i in range(sample_size)
             ]
-            sample_frames = [self.frames[i] for i in sample_indices]
+            sample_frames = [frames[i] for i in sample_indices]
 
             # Combine sample frames into a single image for palette generation
             # Flatten each frame to get all pixels, then stack them
@@ -110,13 +115,13 @@ class GIFBuilder:
             global_palette = combined_img.quantize(colors=num_colors, method=2)
 
             # Apply global palette to all frames
-            for frame in self.frames:
+            for frame in frames:
                 pil_frame = Image.fromarray(frame)
                 quantized = pil_frame.quantize(palette=global_palette, dither=1)
                 optimized.append(np.array(quantized.convert("RGB")))
         else:
             # Use per-frame quantization
-            for frame in self.frames:
+            for frame in frames:
                 pil_frame = Image.fromarray(frame)
                 quantized = pil_frame.quantize(colors=num_colors, method=2, dither=1)
                 optimized.append(np.array(quantized.convert("RGB")))
@@ -139,10 +144,10 @@ class GIFBuilder:
 
         deduplicated = [self.frames[0]]
         removed_count = 0
+        prev_frame = np.array(self.frames[0], dtype=np.float32)
 
         for i in range(1, len(self.frames)):
             # Compare with previous frame
-            prev_frame = np.array(deduplicated[-1], dtype=np.float32)
             curr_frame = np.array(self.frames[i], dtype=np.float32)
 
             # Calculate similarity (normalized)
@@ -153,6 +158,7 @@ class GIFBuilder:
             # High threshold (0.9995+) means only remove nearly identical frames
             if similarity < threshold:
                 deduplicated.append(self.frames[i])
+                prev_frame = curr_frame
             else:
                 removed_count += 1
 
@@ -191,36 +197,35 @@ class GIFBuilder:
                     f"  Removed {removed} nearly identical frames (preserved subtle animations)"
                 )
 
+        # The emoji pass works on local copies so a later save() of the same
+        # builder still sees its own frames and dimensions.
+        frames = self.frames
+        width, height = self.width, self.height
+
         # Optimize for emoji if requested
         if optimize_for_emoji:
-            if self.width > 128 or self.height > 128:
-                print(
-                    f"  Resizing from {self.width}x{self.height} to 128x128 for emoji"
-                )
-                self.width = 128
-                self.height = 128
-                # Resize all frames
+            if width > 128 or height > 128:
+                print(f"  Resizing from {width}x{height} to 128x128 for emoji")
+                width = height = 128
                 resized_frames = []
-                for frame in self.frames:
+                for frame in frames:
                     pil_frame = Image.fromarray(frame)
                     pil_frame = pil_frame.resize((128, 128), Image.Resampling.LANCZOS)
                     resized_frames.append(np.array(pil_frame))
-                self.frames = resized_frames
+                frames = resized_frames
             num_colors = min(num_colors, 48)  # More aggressive color limit for emoji
 
             # More aggressive FPS reduction for emoji
-            if len(self.frames) > 12:
-                print(
-                    f"  Reducing frames from {len(self.frames)} to ~12 for emoji size"
-                )
+            if len(frames) > 12:
+                print(f"  Reducing frames from {len(frames)} to ~12 for emoji size")
                 # Keep every nth frame to get close to 12 frames
-                keep_every = max(1, len(self.frames) // 12)
-                self.frames = [
-                    self.frames[i] for i in range(0, len(self.frames), keep_every)
-                ]
+                keep_every = max(1, len(frames) // 12)
+                frames = [frames[i] for i in range(0, len(frames), keep_every)]
 
         # Optimize colors with global palette
-        optimized_frames = self.optimize_colors(num_colors, use_global_palette=True)
+        optimized_frames = self.optimize_colors(
+            num_colors, use_global_palette=True, frames=frames
+        )
 
         # Calculate frame duration in milliseconds
         frame_duration = 1000 / self.fps
@@ -241,7 +246,7 @@ class GIFBuilder:
             "path": str(output_path),
             "size_kb": file_size_kb,
             "size_mb": file_size_mb,
-            "dimensions": f"{self.width}x{self.height}",
+            "dimensions": f"{width}x{height}",
             "frame_count": len(optimized_frames),
             "fps": self.fps,
             "duration_seconds": len(optimized_frames) / self.fps,
@@ -252,7 +257,7 @@ class GIFBuilder:
         print(f"\n✓ GIF created successfully!")
         print(f"  Path: {output_path}")
         print(f"  Size: {file_size_kb:.1f} KB ({file_size_mb:.2f} MB)")
-        print(f"  Dimensions: {self.width}x{self.height}")
+        print(f"  Dimensions: {width}x{height}")
         print(f"  Frames: {len(optimized_frames)} @ {self.fps} fps")
         print(f"  Duration: {info['duration_seconds']:.1f}s")
         print(f"  Colors: {num_colors}")

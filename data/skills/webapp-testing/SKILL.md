@@ -1,7 +1,7 @@
 ---
 name: webapp-testing
 description: Toolkit for interacting with and testing local web applications using Playwright. Supports verifying frontend functionality, debugging UI behavior, capturing browser screenshots, and viewing browser logs.
-license: Complete terms in LICENSE.txt
+license: Apache-2.0
 metadata:
   author: Entoli
   version: 1.1.0
@@ -16,13 +16,14 @@ To test local web applications, write native Python Playwright scripts.
 
 ## Requirements
 
-- Python 3 with Playwright (`pip install playwright` and `playwright install chromium`) to run the scripts. Install them in a virtual environment or the project's environment, not globally.
+- Python 3 with Playwright (`python3 -m pip install playwright` and `playwright install chromium`) to run the scripts. Install them in a virtual environment or the project's environment, not globally.
 - Without Python Playwright, use Entoli's `browser` skill tools instead: `browser_goto_url`, `browser_click`, `browser_type`, `browser_evaluate`, `browser_screenshot` and `browser_page_text` drive a real browser on the user's machine. Say you are using them in place of the scripts.
 
 **Helper Scripts Available**:
 - `scripts/with_server.py` - Manages server lifecycle (supports multiple servers)
+- `scripts/check_run.py` - Records a run's named checks (and console errors) and writes the test-run card JSON; see [cards.md](cards.md)
 
-**Always run scripts with `--help` first** to see usage. DO NOT read the source until you try running the script first and find that a customized solution is abslutely necessary. These scripts can be very large and thus pollute your context window. They exist to be called directly as black-box scripts rather than ingested into your context window.
+**Always run scripts with `--help` first** to see usage. DO NOT read the source until you try running the script first and find that a customized solution is absolutely necessary. These scripts can be very large and thus pollute your context window. They exist to be called directly as black-box scripts rather than ingested into your context window.
 
 ## Decision Tree: Choosing Your Approach
 
@@ -33,7 +34,7 @@ User task → Is it static HTML?
     │         └─ Fails/Incomplete → Treat as dynamic (below)
     │
     └─ No (dynamic webapp) → Is the server already running?
-        ├─ No → Run: python scripts/with_server.py --help
+        ├─ No → Run: python3 scripts/with_server.py --help
         │        Then use the helper + write simplified Playwright script
         │
         └─ Yes → Reconnaissance-then-action:
@@ -49,15 +50,15 @@ To start a server, run `--help` first, then use the helper:
 
 **Single server:**
 ```bash
-python scripts/with_server.py --server "npm run dev" --port 5173 -- python your_automation.py
+python3 scripts/with_server.py --server "npm run dev" --port 5173 -- python3 your_automation.py
 ```
 
 **Multiple servers (e.g., backend + frontend):**
 ```bash
-python scripts/with_server.py \
-  --server "cd backend && python server.py" --port 3000 \
+python3 scripts/with_server.py \
+  --server "cd backend && python3 server.py" --port 3000 \
   --server "cd frontend && npm run dev" --port 5173 \
-  -- python your_automation.py
+  -- python3 your_automation.py
 ```
 
 To create an automation script, include only Playwright logic (servers are managed automatically):

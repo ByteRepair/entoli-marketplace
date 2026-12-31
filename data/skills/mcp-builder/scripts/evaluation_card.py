@@ -7,7 +7,7 @@ from typing import Any
 
 def write_evaluation_card(results: list[dict[str, Any]], path: Path) -> None:
     """Write evaluation.py's per-task results as the card's JSON."""
-    path.write_text(json.dumps(evaluation_card(results), indent=2))
+    path.write_text(json.dumps(evaluation_card(results), indent=2), encoding="utf-8")
     print(f"\n✅ Card data saved to {path}")
 
 

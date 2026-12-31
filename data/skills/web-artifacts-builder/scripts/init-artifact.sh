@@ -12,8 +12,9 @@ fi
 
 # Detect Node version
 NODE_VERSION=$(node -v | cut -d'v' -f2 | cut -d'.' -f1)
+NODE_MINOR=$(node -v | cut -d'v' -f2 | cut -d'.' -f2)
 
-echo "🔍 Detected Node.js version: $NODE_VERSION"
+echo "🔍 Detected Node.js version: $(node -v)"
 
 if [ "$NODE_VERSION" -lt 18 ]; then
   echo "❌ Error: Node.js 18 or higher is required"
@@ -21,20 +22,27 @@ if [ "$NODE_VERSION" -lt 18 ]; then
   exit 1
 fi
 
-# Set Vite version based on Node version
-if [ "$NODE_VERSION" -ge 20 ]; then
+# create-vite 7+ needs Node >= 20.19 or 22.12; pin 6.5.0 (Node 18+) below that.
+if [ "$NODE_VERSION" -ge 22 ] || { [ "$NODE_VERSION" -eq 20 ] && [ "$NODE_MINOR" -ge 19 ]; }; then
+  CREATE_VITE_VERSION="latest"
   VITE_VERSION="latest"
-  echo "✅ Using Vite latest (Node 20+)"
+  echo "✅ Using create-vite and Vite latest"
 else
-  VITE_VERSION="5.4.11"
-  echo "✅ Using Vite $VITE_VERSION (Node 18 compatible)"
+  CREATE_VITE_VERSION="6.5.0"
+  if [ "$NODE_VERSION" -lt 20 ]; then
+    VITE_VERSION="5.4.11"
+  else
+    VITE_VERSION="latest"
+  fi
+  echo "✅ Using create-vite $CREATE_VITE_VERSION and Vite $VITE_VERSION"
 fi
 
-# Detect OS and set sed syntax
+# A function, not a string: an unquoted "sed -i ''" splits into three words and
+# passes the two quote characters to BSD sed as a literal backup suffix.
 if [[ "$OSTYPE" == "darwin"* ]]; then
-  SED_INPLACE="sed -i ''"
+  sed_inplace() { sed -i '' "$@"; }
 else
-  SED_INPLACE="sed -i"
+  sed_inplace() { sed -i "$@"; }
 fi
 
 # Use pnpm from PATH; if it is missing run it through npx, so nothing is
@@ -67,15 +75,15 @@ fi
 
 echo "🚀 Creating new React + Vite project: $PROJECT_NAME"
 
-# Create new Vite project (always use latest create-vite, pin vite version later)
-pnpm create vite "$PROJECT_NAME" --template react-ts
+# Create new Vite project
+pnpm create "vite@$CREATE_VITE_VERSION" "$PROJECT_NAME" --template react-ts
 
 # Navigate into project directory
 cd "$PROJECT_NAME"
 
 echo "🧹 Cleaning up Vite template..."
-$SED_INPLACE '/<link rel="icon".*vite\.svg/d' index.html
-$SED_INPLACE 's/<title>.*<\/title>/<title>'"$PROJECT_NAME"'<\/title>/' index.html
+sed_inplace '/<link rel="icon".*vite\.svg/d' index.html
+sed_inplace 's/<title>.*<\/title>/<title>'"$PROJECT_NAME"'<\/title>/' index.html
 
 echo "📦 Installing base dependencies..."
 pnpm install
@@ -248,19 +256,21 @@ fs.writeFileSync('tsconfig.json', JSON.stringify(config, null, 2));
 
 # Add path aliases to tsconfig.app.json
 echo "🔧 Adding path aliases to tsconfig.app.json..."
-node -e "
+# Quoted heredoc: a double-quoted node script would let bash expand $1 to the
+# project name inside the regex replacement.
+node <<'EOF'
 const fs = require('fs');
 const path = 'tsconfig.app.json';
 const content = fs.readFileSync(path, 'utf8');
 // Remove comments manually
 const lines = content.split('\n').filter(line => !line.trim().startsWith('//'));
 const jsonContent = lines.join('\n');
-const config = JSON.parse(jsonContent.replace(/\/\*[\s\S]*?\*\//g, '').replace(/,(\s*[}\]])/g, '\$1'));
+const config = JSON.parse(jsonContent.replace(/\/\*[\s\S]*?\*\//g, '').replace(/,(\s*[}\]])/g, '$1'));
 config.compilerOptions = config.compilerOptions || {};
 config.compilerOptions.baseUrl = '.';
 config.compilerOptions.paths = { '@/*': ['./src/*'] };
 fs.writeFileSync(path, JSON.stringify(config, null, 2));
-"
+EOF
 
 # Update vite.config.ts
 echo "⚙️  Updating Vite configuration..."

@@ -18,7 +18,9 @@ top level. Agents are an entoli content type modeled on the same convention.
 
 Skills ported from another repository live here like any other local entry:
 they keep their upstream licence in the entry directory, name its licence in
-`license:`, and state the source and commit in their `README.md`.
+`license:`, and state the source and commit in their `README.md`. They are
+tagged `internal` — Entoli's own ports of upstream skills, not third-party
+submissions.
 
 ## Commands
 
