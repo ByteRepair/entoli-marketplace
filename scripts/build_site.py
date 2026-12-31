@@ -34,7 +34,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import collection_files
 import fetch_remote
-import import_release
 import validate
 
 SITE = ROOT / "_site"
@@ -136,30 +135,22 @@ def build() -> int:
     errors = []
     warnings: list[str] = []
     meta_all = {}
-    local_slugs: dict[str, list[tuple[Path, str]]] = {}
+    local_slugs: dict[str, list[str]] = {}
     locations: dict[str, dict[str, dict]] = {}
     collections: dict[str, dict[str, dict]] = {}
-
-    # The preprocessing step: the skills the entoli presets stopped bundling
-    # are fetched and staged by every build; a fetch failure serves nothing.
-    import_release.stage_release()
 
     for section in validate.ENTRY_KINDS:
         meta_all[section] = {}
         local_slugs[section] = []
-        # Local entries: the authored data root, and for skills the release
-        # stage beside it — staged entries are validated, indexed, served
-        # and packaged exactly like the authored ones.
-        for root in [validate.DATA_ROOT] + (
-            [import_release.STAGED_ROOT] if section == "skills" else []
-        ):
-            for slug in validate.discover_slugs(section, root):
-                entry_errors = validate.validate_entry(section, slug, root)
-                if entry_errors:
-                    errors.extend(entry_errors)
-                    continue
-                meta_all[section][slug] = entry_meta(section, slug, root)
-                local_slugs[section].append((root, slug))
+        # Local entries in the authored data root: validated, indexed, served
+        # and packaged.
+        for slug in validate.discover_slugs(section, validate.DATA_ROOT):
+            entry_errors = validate.validate_entry(section, slug)
+            if entry_errors:
+                errors.extend(entry_errors)
+                continue
+            meta_all[section][slug] = entry_meta(section, slug, validate.DATA_ROOT)
+            local_slugs[section].append(slug)
 
         locations[section] = {}
         collections[section] = {}
@@ -201,8 +192,8 @@ def build() -> int:
         # The section index exists even when the section is empty; the
         # directory must be there before any entry copy or index write.
         (SITE / section).mkdir(parents=True, exist_ok=True)
-        for root, slug in local_slugs[section]:
-            src = root / section / slug
+        for slug in local_slugs[section]:
+            src = validate.DATA_ROOT / section / slug
             shutil.copytree(src, SITE / section / slug)
             if section == "skills":
                 package_skill(src, SITE / section / f"{slug}.skill")

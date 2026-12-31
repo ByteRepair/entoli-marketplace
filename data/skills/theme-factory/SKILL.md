@@ -1,0 +1,61 @@
+---
+name: theme-factory
+description: Toolkit for styling artifacts with a theme. These artifacts can be slides, docs, reportings, HTML landing pages, etc. There are 10 pre-set themes with colors/fonts that you can apply to any artifact that has been creating, or can generate a new theme on-the-fly.
+license: Apache-2.0
+metadata:
+  author: Entoli
+  version: 1.1.0
+  tags: internal
+  cards:
+    theme: '{"name": "Arctic Frost", "summary": "Cool and crisp winter-inspired theme", "colors": [{"name": "Ice Blue", "hex": "#d4e4f7"}, {"name": "Steel Blue", "hex": "#4a6fa5"}, {"name": "Silver", "hex": "#c0c0c0"}, {"name": "Crisp White", "hex": "#fafafa"}], "fonts": {"headers": "DejaVu Sans Bold", "body": "DejaVu Sans"}}'
+---
+
+
+# Theme Factory Skill
+
+This skill provides a curated collection of professional font and color themes, each with carefully selected color palettes and font pairings. Once a theme is chosen, it can be applied to any artifact.
+
+## Purpose
+
+To apply consistent, professional styling to presentation slide decks, use this skill. Each theme includes:
+- A cohesive color palette with hex codes
+- Complementary font pairings for headers and body text
+- A distinct visual identity suitable for different contexts and audiences
+
+## Usage Instructions
+
+To apply styling to a slide deck or other artifact:
+
+1. **Show the theme showcase**: Render the skill's 10-page `theme-showcase.pdf` with the `pdf` tool — `action: render`, `path` the file, `out_dir` in the workspace, `pages: "1-10"`. The tool attaches the first four page images and writes the rest to `out_dir`; point the user at those files. Do not modify the PDF.
+2. **Ask for their choice**: Ask which theme to apply to the deck
+3. **Wait for selection**: Get explicit confirmation about the chosen theme
+4. **Apply the theme**: Once a theme has been chosen, apply the selected theme's colors and fonts to the deck/artifact
+5. **Show the theme card**: Call `show_card` with skill `theme-factory`, card `theme` and `data` built from the theme file (`name`, `summary`, `colors`, `fonts`; see [cards.md](cards.md)). The card shows the colours and fonts, so don't list them again in your reply.
+
+## Themes Available
+
+The following 10 themes are available, each showcased in `theme-showcase.pdf`:
+
+1. **Ocean Depths** - Professional and calming maritime theme
+2. **Sunset Boulevard** - Warm and vibrant sunset colors
+3. **Forest Canopy** - Natural and grounded earth tones
+4. **Modern Minimalist** - Clean and contemporary grayscale
+5. **Golden Hour** - Rich and warm autumnal palette
+6. **Arctic Frost** - Cool and crisp winter-inspired theme
+7. **Desert Rose** - Soft and sophisticated dusty tones
+8. **Tech Innovation** - Bold and modern tech aesthetic
+9. **Botanical Garden** - Fresh and organic garden colors
+10. **Midnight Galaxy** - Dramatic and cosmic deep tones
+
+Each theme is defined in the `themes/` directory with its complete specification.
+
+## Application Process
+
+After a preferred theme is selected:
+1. Read the corresponding theme file from the `themes/` directory
+2. Apply the specified colors and fonts consistently throughout the deck
+3. Ensure proper contrast and readability
+4. Maintain the theme's visual identity across all slides
+
+## Create your Own Theme
+To handle cases where none of the existing themes work for an artifact, create a custom theme. Based on provided inputs, generate a new theme similar to the ones above. Give the theme a similar name describing what the font/color combinations represent. Use any basic description provided to choose appropriate colors/fonts. After generating the theme, show it for review with `show_card` (see [cards.md](cards.md)). Following that, apply the theme as described above.
